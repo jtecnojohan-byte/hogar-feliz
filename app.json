@@ -1,5 +1,5 @@
 {
-  "expo": {
+    "expo": {
     "name": "Hogar Feliz",
     "slug": "hogar-feliz",
     "owner": "johan27pms-team",
@@ -7,7 +7,8 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.hogarfeliz.app"
+      "package": "com.hogarfeliz.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",
