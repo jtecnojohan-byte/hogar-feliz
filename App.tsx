@@ -271,6 +271,10 @@ export default function App() {
       .select('task_assignments, task_reminders, task_completions, shopping_updates, household_updates, hogarbot_suggestions')
       .eq('user_id', id).maybeSingle();
     if (error) throw error;
+    const { data: device, error: deviceError } = await supabase.from('push_subscriptions')
+      .select('id').eq('user_id', id).eq('enabled', true).limit(1).maybeSingle();
+    if (deviceError) throw deviceError;
+    setPushRegistered(!!device);
     const defaults = {
       task_assignments: true, task_reminders: true, task_completions: true,
       shopping_updates: true, household_updates: true, hogarbot_suggestions: true,
@@ -1049,7 +1053,7 @@ export default function App() {
                       </TouchableOpacity>
                       {Platform.OS !== 'web' && (
                         <TouchableOpacity style={s.primaryButton} onPress={registerPushDevice} disabled={busy}>
-                          <Text style={s.primaryButtonText}>{t('Activar notificaciones en este Android', 'Enable notifications on this Android')}</Text>
+                          <Text style={s.primaryButtonText}>{pushRegistered ? t('Android registrado · actualizar', 'Android registered · refresh') : t('Activar notificaciones en este Android', 'Enable notifications on this Android')}</Text>
                         </TouchableOpacity>
                       )}
                       <Text style={s.sectionHint}>{t('El permiso de Android y la configuración de Expo/FCM son necesarios para recibir avisos con la app cerrada.', 'Android permission and Expo/FCM setup are required to receive alerts while the app is closed.')}</Text>
