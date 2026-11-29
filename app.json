@@ -2,6 +2,7 @@
   "expo": {
     "name": "Hogar Feliz",
     "slug": "hogar-feliz",
+    "owner": "johan27pms-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -17,6 +18,11 @@
     },
     "plugins": [
       "expo-notifications"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "04ed8f90-8eac-4abd-a213-713f9c057d1e"
+      }
+    }
   }
 }
