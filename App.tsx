@@ -18,6 +18,9 @@ import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { supabase } from './src/supabase';
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
 
 type Household = {
   id: string;
@@ -65,6 +68,15 @@ export default function App() {
   const [language, setLanguage] = useState<'es' | 'en'>('es');
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricPassword, setBiometricPassword] = useState('');
+  const [notificationPreferences, setNotificationPreferences] = useState({
+    task_assignments: true,
+    task_reminders: true,
+    task_completions: true,
+    shopping_updates: true,
+    household_updates: true,
+    hogarbot_suggestions: true,
+  });
+  const [pushRegistered, setPushRegistered] = useState(false);
 
   const [userId, setUserId] = useState<string | null>(null);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -254,6 +266,74 @@ export default function App() {
     Alert.alert('Ajustes actualizados', 'La configuración general de HogarBot quedó guardada.');
   });
 
+  const loadNotificationPreferences = async (id: string) => {
+    const { data, error } = await supabase.from('notification_preferences')
+      .select('task_assignments, task_reminders, task_completions, shopping_updates, household_updates, hogarbot_suggestions')
+      .eq('user_id', id).maybeSingle();
+    if (error) throw error;
+    const defaults = {
+      task_assignments: true, task_reminders: true, task_completions: true,
+      shopping_updates: true, household_updates: true, hogarbot_suggestions: true,
+    };
+    if (!data) {
+      const { error: insertError } = await supabase.from('notification_preferences')
+        .insert({ user_id: id, ...defaults });
+      if (insertError) throw insertError;
+      setNotificationPreferences(defaults);
+    } else {
+      setNotificationPreferences({ ...defaults, ...data });
+    }
+  };
+
+  const saveNotificationPreferences = () => run(async () => {
+    if (!userId) return;
+    const { error } = await supabase.from('notification_preferences').upsert({
+      user_id: userId, ...notificationPreferences, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+    if (error) throw error;
+    Alert.alert(t('Preferencias guardadas', 'Preferences saved'), t('HF respetará las categorías que elegiste.', 'HF will respect the categories you selected.'));
+  });
+
+  const toggleNotificationPreference = (key: keyof typeof notificationPreferences) => {
+    setNotificationPreferences((current) => ({ ...current, [key]: !current[key] }));
+  };
+
+  const registerPushDevice = () => run(async () => {
+    if (!userId) throw new Error(t('Inicia sesión para activar las notificaciones.', 'Sign in to enable notifications.'));
+    if (Platform.OS !== 'android' || !Device.isDevice) {
+      throw new Error(t('El registro de notificaciones push está disponible en un dispositivo Android físico. La web tendrá su propia configuración.', 'Push registration is currently available on a physical Android device. Web will have its own setup.'));
+    }
+    const projectId = Constants.easConfig?.projectId || Constants.expoConfig?.extra?.eas?.projectId;
+    if (!projectId) {
+      throw new Error(t('Falta vincular el proyecto de Hogar Feliz con EAS y configurar las credenciales FCM. El permiso se puede preparar, pero aún no es posible registrar el dispositivo.', 'Hogar Feliz must be linked to an EAS project and configured with FCM credentials before registering this device.'));
+    }
+    const current = await Notifications.getPermissionsAsync();
+    let status = current.status;
+    if (status !== 'granted') {
+      const requested = await Notifications.requestPermissionsAsync();
+      status = requested.status;
+    }
+    if (status !== 'granted') throw new Error(t('No se concedió el permiso de notificaciones. Puedes activarlo desde los ajustes de Android.', 'Notification permission was not granted. You can enable it in Android settings.'));
+    await Notifications.setNotificationChannelAsync('hogar-feliz', {
+      name: t('Hogar Feliz', 'Hogar Feliz'),
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 250, 150, 250],
+      lightColor: '#247A58',
+    });
+    const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    const { error } = await supabase.from('push_subscriptions').upsert({
+      user_id: userId,
+      expo_push_token: token,
+      platform: 'android',
+      device_label: Device.modelName || 'Android',
+      enabled: true,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'expo_push_token' });
+    if (error) throw error;
+    setPushRegistered(true);
+    Alert.alert(t('Dispositivo registrado', 'Device registered'), t('Este dispositivo ya puede recibir avisos push cuando HF genere eventos de notificación.', 'This device can now receive push notifications when HF generates notification events.'));
+  });
+
   const loadHousehold = useCallback(async (id: string, preferredHouseholdId?: string) => {
     let householdId = preferredHouseholdId;
 
@@ -291,6 +371,7 @@ export default function App() {
     }
 
     setHousehold(home as Household);
+    await loadNotificationPreferences(id);
     await Promise.all([loadLists(home.id), loadMembers(home.id)]);
     await loadHogarBotData(home.id, id, home.owner_id);
   }, []);
@@ -945,6 +1026,34 @@ export default function App() {
                       {biometricEnabled ? <Text style={s.sectionHint}>{t('Activado en este dispositivo.', 'Enabled on this device.')}</Text> : <><Text style={s.sectionHint}>{t('Usa la huella o el rostro de Android para iniciar sesión sin escribir tu contraseña.', 'Use Android fingerprint or face recognition to sign in without typing your password.')}</Text><TextInput style={s.input} placeholder={t('Contraseña actual para activar', 'Current password to enable')} placeholderTextColor="#89948D" secureTextEntry value={biometricPassword} onChangeText={setBiometricPassword} /></>}
                       <TouchableOpacity style={biometricEnabled ? s.leaveHouseholdButton : s.outlineButton} onPress={configureBiometrics} disabled={busy}><Text style={biometricEnabled ? s.leaveHouseholdText : s.outlineButtonText}>{biometricEnabled ? t('Desactivar biometría', 'Disable biometrics') : t('Activar huella o rostro', 'Enable fingerprint or face')}</Text></TouchableOpacity>
                     </>}
+                    <View style={s.notificationCard}>
+                      <Text style={s.settingsLabel}>{t('Notificaciones', 'Notifications')}</Text>
+                      <Text style={s.sectionHint}>{t('Elige qué avisos quieres recibir en tus dispositivos.', 'Choose which alerts you want to receive on your devices.')}</Text>
+                      {[
+                        ['task_assignments', t('Tareas asignadas', 'Task assignments')],
+                        ['task_reminders', t('Recordatorios de tareas', 'Task reminders')],
+                        ['task_completions', t('Tareas completadas', 'Completed tasks')],
+                        ['shopping_updates', t('Cambios en compras', 'Shopping updates')],
+                        ['household_updates', t('Novedades del hogar', 'Household updates')],
+                        ['hogarbot_suggestions', t('Sugerencias de HogarBot', 'HogarBot suggestions')],
+                      ].map(([key, label]) => (
+                        <TouchableOpacity key={key} style={s.notificationRow} onPress={() => toggleNotificationPreference(key as keyof typeof notificationPreferences)}>
+                          <Text style={s.notificationLabel}>{label}</Text>
+                          <View style={[s.notificationSwitch, notificationPreferences[key as keyof typeof notificationPreferences] && s.notificationSwitchOn]}>
+                            <Text style={[s.notificationSwitchText, notificationPreferences[key as keyof typeof notificationPreferences] && s.notificationSwitchTextOn]}>{notificationPreferences[key as keyof typeof notificationPreferences] ? 'ON' : 'OFF'}</Text>
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                      <TouchableOpacity style={s.outlineButton} onPress={saveNotificationPreferences} disabled={busy}>
+                        <Text style={s.outlineButtonText}>{t('Guardar preferencias', 'Save preferences')}</Text>
+                      </TouchableOpacity>
+                      {Platform.OS !== 'web' && (
+                        <TouchableOpacity style={s.primaryButton} onPress={registerPushDevice} disabled={busy}>
+                          <Text style={s.primaryButtonText}>{t('Activar notificaciones en este Android', 'Enable notifications on this Android')}</Text>
+                        </TouchableOpacity>
+                      )}
+                      <Text style={s.sectionHint}>{t('El permiso de Android y la configuración de Expo/FCM son necesarios para recibir avisos con la app cerrada.', 'Android permission and Expo/FCM setup are required to receive alerts while the app is closed.')}</Text>
+                    </View>
                     <Text style={[s.settingsLabel, { marginTop: 18 }]}>{t('Idioma', 'Language')}</Text>
                     <View style={s.languageRow}>
                       <TouchableOpacity style={[s.languageButton, language === 'es' && s.languageButtonActive]} onPress={() => changeLanguage('es')}><Text style={[s.languageButtonText, language === 'es' && s.languageButtonTextActive]}>Español</Text></TouchableOpacity>
@@ -1081,6 +1190,13 @@ const s = StyleSheet.create({
   profileInfoValue: { color: '#18372B', fontSize: 15, fontWeight: '800' },
   settingsCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, borderWidth: 1, borderColor: '#E9EEE7', marginTop: 14 },
   settingsTitle: { color: '#18372B', fontSize: 18, fontWeight: '900', marginBottom: 17 },
+  notificationCard: { backgroundColor: '#F7FAF7', borderRadius: 16, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: '#E4ECE4' },
+  notificationRow: { minHeight: 45, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#E8EEE8' },
+  notificationLabel: { color: '#52675A', fontSize: 12, fontWeight: '700' },
+  notificationSwitch: { minWidth: 48, paddingVertical: 6, paddingHorizontal: 9, borderRadius: 10, backgroundColor: '#E8ECE8', alignItems: 'center' },
+  notificationSwitchOn: { backgroundColor: '#DCEFE1' },
+  notificationSwitchText: { color: '#7B8B80', fontSize: 10, fontWeight: '900' },
+  notificationSwitchTextOn: { color: '#247A58' },
   settingsLabel: { color: '#52675A', fontSize: 12, fontWeight: '800', marginBottom: 9, marginTop: 5 },
   languageRow: { flexDirection: 'row', gap: 10, marginBottom: 17 },
   languageButton: { flex: 1, borderWidth: 1, borderColor: '#DCE6DC', borderRadius: 13, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7F9F6' },
