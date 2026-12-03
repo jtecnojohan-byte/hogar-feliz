@@ -302,6 +302,48 @@ export default function App() {
     setNotificationPreferences((current) => ({ ...current, [key]: !current[key] }));
   };
 
+  // Envía avisos sin bloquear la acción principal si el proveedor de push falla.
+  const sendPushNotification = async (
+    recipientUserId: string,
+    title: string,
+    body: string,
+    category: string,
+    data: Record<string, unknown> = {},
+  ) => {
+    if (!household || !userId || !recipientUserId || recipientUserId === userId) return;
+    try {
+      const { error } = await supabase.functions.invoke('send-household-notification', {
+        body: {
+          household_id: household.id,
+          recipient_user_id: recipientUserId,
+          title,
+          body,
+          category,
+          data,
+        },
+      });
+      if (error) console.warn('No se pudo enviar la notificación de Hogar Feliz:', error.message);
+    } catch (error) {
+      console.warn('No se pudo contactar el servicio de notificaciones de Hogar Feliz:', error);
+    }
+  };
+
+  const notifyHouseholdMembers = async (
+    title: string,
+    body: string,
+    category: string,
+    data: Record<string, unknown> = {},
+  ) => {
+    if (!household || !userId) return;
+    const recipientIds = [...new Set([
+      ...members.map((member) => member.user_id),
+      household.owner_id,
+    ])].filter((id) => id && id !== userId);
+    await Promise.all(recipientIds.map((recipientId) =>
+      sendPushNotification(recipientId, title, body, category, data)
+    ));
+  };
+
   const registerPushDevice = () => run(async () => {
     if (!userId) throw new Error(t('Inicia sesión para activar las notificaciones.', 'Sign in to enable notifications.'));
     if (Platform.OS !== 'android' || !Device.isDevice) {
@@ -605,6 +647,11 @@ export default function App() {
 
       if (error) throw error;
 
+      await notifyHouseholdMembers(
+        'Nueva tarea en Hogar Feliz',
+        `Se añadió: ${taskTitle.trim()}`,
+        'task_assignment',
+      );
       setTaskTitle('');
       await loadLists(household.id);
     });
@@ -620,6 +667,14 @@ export default function App() {
         .eq('household_id', household.id);
 
       if (error) throw error;
+      if (!task.completed) {
+        await notifyHouseholdMembers(
+          'Tarea completada',
+          `${task.title} fue marcada como completada.`,
+          'task_completion',
+          { task_id: task.id },
+        );
+      }
       await loadLists(household.id);
     });
 
@@ -639,6 +694,11 @@ export default function App() {
 
       if (error) throw error;
 
+      await notifyHouseholdMembers(
+        'Nueva compra en la lista',
+        `Se añadió: ${itemName.trim()}`,
+        'shopping_update',
+      );
       setItemName('');
       await loadLists(household.id);
     });
@@ -654,6 +714,12 @@ export default function App() {
         .eq('household_id', household.id);
 
       if (error) throw error;
+      await notifyHouseholdMembers(
+        item.completed ? 'Producto pendiente' : 'Producto marcado como comprado',
+        `${item.name} cambió en la lista de compras.`,
+        'shopping_update',
+        { shopping_item_id: item.id },
+      );
       await loadLists(household.id);
     });
 
@@ -1000,6 +1066,13 @@ export default function App() {
                         if (!household) return;
                         const { error } = await supabase.from('tasks').update({ assigned_to: suggestion.member.user_id }).eq('id', suggestion.task.id).eq('household_id', household.id).eq('completed', false).is('assigned_to', null);
                         if (error) throw error;
+                        await sendPushNotification(
+                          suggestion.member.user_id,
+                          'Tarea asignada por HogarBot',
+                          `Te asignaron: ${suggestion.task.title}`,
+                          'task_assignment',
+                          { task_id: suggestion.task.id, source: 'hogarbot' },
+                        );
                         await loadLists(household.id);
                       })}><Text style={s.primaryButtonText}>Aceptar asignación</Text></TouchableOpacity>
                     </View>
