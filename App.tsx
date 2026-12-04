@@ -536,7 +536,27 @@ export default function App() {
 
       if (error) throw error;
       if (!task.completed) {
-        setItemName('');
+      }
+      await loadLists(household.id);
+    });
+
+  const addItem = () =>
+    run(async () => {
+      if (!household || !userId) return;
+      if (!itemName.trim()) {
+        throw new Error('Escribe el nombre del producto.');
+      }
+
+      const { error } = await supabase.from('shopping_items').insert({
+        household_id: household.id,
+        name: itemName.trim(),
+        created_by: userId,
+        completed: false,
+      });
+
+      if (error) throw error;
+
+      setItemName('');
       await loadLists(household.id);
     });
 
