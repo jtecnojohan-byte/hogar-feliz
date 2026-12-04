@@ -20,7 +20,8 @@
     "react-dom": "19.1.0",
     "react-native-web": "~0.21.0",
     "@expo/metro-runtime": "~6.1.2",
-    "expo-build-properties": "~1.0.9"
+    "expo-build-properties": "~1.0.9",
+    "expo-linear-gradient": "~15.0.7"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
