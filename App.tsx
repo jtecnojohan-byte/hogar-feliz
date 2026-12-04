@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from './src/supabase';
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -803,7 +804,7 @@ export default function App() {
                     <Text style={s.pageTitle}>¡Hola, {displayName.trim() || 'equipo'}! 👋</Text>
                     <Text style={s.pageSubtitle}>Un poquito cada uno hace la diferencia.</Text>
                   </View>
-                  <View style={s.heroCard}>
+                  <LinearGradient colors={['#087A55', '#38B98A', '#B2E8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.heroCard}>
                     <View style={s.heroTopRow}>
                       <View>
                         <Text style={s.heroKicker}>EL HOGAR DE HOY</Text>
@@ -817,7 +818,7 @@ export default function App() {
                     </View>
                     <View style={s.progressTrack}><View style={[s.progressFill, { width: progress + '%' }]} /></View>
                     <Text style={s.progressCaption}>{completedTasks} de {tasks.length} tareas completadas</Text>
-                  </View>
+                  </LinearGradient>
                   <View style={s.statsRow}>
                     <TouchableOpacity style={s.statCard} onPress={() => setScreen('tasks')}>
                       <View style={[s.statIcon, { backgroundColor: '#E7F3EA' }]}><Text style={s.statGlyph}>✓</Text></View>
@@ -857,7 +858,7 @@ export default function App() {
 
               {screen === 'tasks' && (
                 <>
-                  <View style={s.welcomeBlock}><Text style={s.dateEyebrow}>ORGANIZACIÓN DEL HOGAR</Text><Text style={s.pageTitle}>Tareas ✓</Text><Text style={s.pageSubtitle}>Cada pequeña ayuda cuenta.</Text></View>
+                  <LinearGradient colors={['#8B78E6', '#B7A7F4', '#E2D9FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sectionBanner}><Text style={s.heroKicker}>ORGANIZACIÓN DEL HOGAR</Text><Text style={s.heroTitle}>Tareas ✓</Text><Text style={s.bannerSubtitle}>Cada pequeña ayuda cuenta.</Text></LinearGradient>
                   <View style={s.addCard}><Text style={s.sectionTitle}>Nueva tarea</Text><TextInput style={s.input} placeholder="Ej. Lavar los platos" placeholderTextColor="#89948D" value={taskTitle} onChangeText={setTaskTitle} /><TouchableOpacity style={s.primaryButton} onPress={addTask} disabled={busy}><Text style={s.primaryButtonText}>＋ Añadir tarea</Text></TouchableOpacity></View>
                   <TouchableOpacity style={s.botEntryCard} onPress={() => setScreen('hogarbot')}>
                     <View style={s.botEntryIcon}><Text style={s.botEntryGlyph}>✦</Text></View>
@@ -876,10 +877,10 @@ export default function App() {
                     <Text style={s.pageTitle}>HogarBot 🤖</Text>
                     <Text style={s.pageSubtitle}>Propuestas orientativas para repartir tareas de forma más equilibrada.</Text>
                   </View>
-                  <View style={s.botHeroCard}>
+                  <LinearGradient colors={['#6544B8', '#9474E8', '#C9B8FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.botHeroCard}>
                     <Text style={s.botHeroTitle}>Tu equipo, mejor organizado</Text>
                     <Text style={s.botHeroText}>HogarBot combina equilibrio (50 %), rotación histórica (30 %) y disponibilidad/preferencias (20 %). Las propuestas son orientativas y solo se aplican cuando alguien acepta.</Text>
-                  </View>
+                  </LinearGradient>
                   <View style={s.settingsCard}>
                     <Text style={s.settingsTitle}>Mis preferencias</Text>
                     <Text style={s.sectionHint}>Días disponibles: 0=domingo, 1=lunes ... 6=sábado.</Text>
@@ -925,7 +926,7 @@ export default function App() {
 
               {screen === 'shopping' && (
                 <>
-                  <View style={s.welcomeBlock}><Text style={s.dateEyebrow}>LISTA COMPARTIDA</Text><Text style={s.pageTitle}>Compras ▤</Text><Text style={s.pageSubtitle}>Que no se quede nada por fuera.</Text></View>
+                  <LinearGradient colors={['#168BA5', '#45C6D1', '#B5F0E8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sectionBanner}><Text style={s.heroKicker}>LISTA COMPARTIDA</Text><Text style={s.heroTitle}>Compras ▤</Text><Text style={s.bannerSubtitle}>Que no se quede nada por fuera.</Text></LinearGradient>
                   <View style={s.addCard}><Text style={s.sectionTitle}>Agregar producto</Text><TextInput style={s.input} placeholder="Ej. Leche, arroz, huevos..." placeholderTextColor="#89948D" value={itemName} onChangeText={setItemName} /><TouchableOpacity style={s.primaryButton} onPress={addItem} disabled={busy}><Text style={s.primaryButtonText}>＋ Añadir a la lista</Text></TouchableOpacity></View>
                   <View style={s.sectionHeader}><View><Text style={s.sectionTitle}>Lista del hogar</Text><Text style={s.sectionHint}>{items.filter((item) => !item.completed).length} por comprar · {items.filter((item) => item.completed).length} listos</Text></View></View>
                   {items.length === 0 ? <View style={s.emptyCard}><Text style={s.emptyIcon}>▤</Text><Text style={s.emptyTitle}>Tu lista está vacía</Text><Text style={s.emptyText}>Agrega lo que necesitan comprar.</Text></View> : items.map((item) => <TouchableOpacity key={item.id} style={s.taskCard} onPress={() => toggleItem(item)}><View style={[s.taskCheck, item.completed && s.taskCheckDone]}><Text style={s.taskCheckText}>{item.completed ? '✓' : ''}</Text></View><View style={s.taskCopy}><Text style={[s.taskName, item.completed && s.taskNameDone]}>{item.name}</Text><Text style={s.taskMeta}>{item.completed ? 'Ya está en casa' : 'Pendiente de comprar'}</Text></View><Text style={s.taskArrow}>›</Text></TouchableOpacity>)}
@@ -936,7 +937,7 @@ export default function App() {
                 <>
                   <View style={s.welcomeBlock}><Text style={s.dateEyebrow}>{t('TU CUENTA Y TU FAMILIA', 'YOUR ACCOUNT AND FAMILY')}</Text><Text style={s.pageTitle}>{t('Perfil', 'Profile')}</Text><Text style={s.pageSubtitle}>{t('Todo lo importante de tu hogar.', 'Everything important about your home.')}</Text></View>
                   <View style={s.profileCard}><View style={s.profileAvatar}><Text style={s.profileAvatarText}>{(displayName || sessionEmail || 'H').charAt(0).toUpperCase()}</Text></View><Text style={s.profileName}>{displayName.trim() || 'Integrante del hogar'}</Text><Text style={s.profileEmail}>{sessionEmail}</Text></View>
-                  <View style={s.codeProfileCard}><Text style={s.heroKicker}>CÓDIGO PARA INVITAR</Text><Text style={s.codeProfile}>{household.invite_code}</Text><Text style={s.sectionHint}>Compártelo con las personas que quieras sumar a {household.name}.</Text></View>
+                  <LinearGradient colors={['#087E83', '#32B6A4', '#A5E7D4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.codeProfileCard}><Text style={s.heroKicker}>CÓDIGO PARA INVITAR</Text><Text style={s.codeProfile}>{household.invite_code}</Text><Text style={s.bannerSubtitle}>Compártelo con las personas que quieras sumar a {household.name}.</Text></LinearGradient>
                   <View style={s.profileInfo}><Text style={s.profileInfoLabel}>{t('MI HOGAR', 'MY HOUSEHOLD')}</Text><Text style={s.profileInfoValue}>{household.name}</Text></View>
                   <View style={s.settingsCard}>
                     <Text style={s.settingsTitle}>{t('⚙️ Configuración', '⚙️ Settings')}</Text>
@@ -975,6 +976,8 @@ export default function App() {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F2F6F2' },
+  sectionBanner: { borderRadius: 24, padding: 20, marginBottom: 18, overflow: 'hidden' },
+  bannerSubtitle: { color: 'rgba(255,255,255,0.92)', fontSize: 13, lineHeight: 19, marginTop: 6 },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 },
   brandMark: { width: 64, height: 64, borderRadius: 22, backgroundColor: '#176B50', alignItems: 'center', justifyContent: 'center', shadowColor: '#174B38', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
   brandMarkText: { color: '#fff', fontSize: 42, fontWeight: '800', marginTop: -6 },
@@ -1014,7 +1017,7 @@ const s = StyleSheet.create({
   dateEyebrow: { color: '#8B9A8F', fontSize: 10, fontWeight: '900', letterSpacing: 1.5, marginBottom: 8 },
   pageTitle: { color: '#18372B', fontSize: 30, fontWeight: '900', letterSpacing: -1 },
   pageSubtitle: { color: '#819087', fontSize: 14, marginTop: 6 },
-  heroCard: { backgroundColor: '#176B50', borderRadius: 27, padding: 22, marginBottom: 16, shadowColor: '#174B38', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 9 }, elevation: 5 },
+  heroCard: { borderRadius: 27, padding: 22, marginBottom: 16, shadowColor: '#174B38', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 9 }, elevation: 5 },
   heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },
   heroKicker: { color: '#D1E5D5', fontSize: 9, fontWeight: '900', letterSpacing: 1.5, marginBottom: 7 },
   heroTitle: { color: '#FFFFFF', fontSize: 23, fontWeight: '900', letterSpacing: -0.5 },
@@ -1060,9 +1063,9 @@ const s = StyleSheet.create({
   botEntryIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#E6F1E7', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   botEntryGlyph: { color: '#247A58', fontSize: 22, fontWeight: '900' },
   botEntryTitle: { color: '#18372B', fontSize: 13, fontWeight: '900' },
-  botHeroCard: { backgroundColor: '#E8F2E8', borderRadius: 22, padding: 19, marginBottom: 22 },
-  botHeroTitle: { color: '#18372B', fontSize: 17, fontWeight: '900', marginBottom: 7 },
-  botHeroText: { color: '#607568', fontSize: 12, lineHeight: 19 },
+  botHeroCard: { borderRadius: 22, padding: 19, marginBottom: 22 },
+  botHeroTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '900', marginBottom: 7 },
+  botHeroText: { color: 'rgba(255,255,255,0.92)', fontSize: 12, lineHeight: 19 },
   botSuggestionCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 17, borderWidth: 1, borderColor: '#E9EEE7', marginBottom: 11 },
   botTaskTitle: { color: '#18372B', fontSize: 15, fontWeight: '900', marginBottom: 8 },
   botSuggestionText: { color: '#247A58', fontSize: 14, fontWeight: '800', marginBottom: 5 },
@@ -1075,7 +1078,7 @@ const s = StyleSheet.create({
   profileAvatarText: { color: '#247A58', fontSize: 27, fontWeight: '900' },
   profileName: { color: '#18372B', fontSize: 18, fontWeight: '900' },
   profileEmail: { color: '#89968D', fontSize: 12, marginTop: 5 },
-  codeProfileCard: { backgroundColor: '#247A58', borderRadius: 22, padding: 21, alignItems: 'center', marginBottom: 14 },
+  codeProfileCard: { borderRadius: 22, padding: 21, alignItems: 'center', marginBottom: 14 },
   codeProfile: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', letterSpacing: 4, marginVertical: 7 },
   profileInfo: { backgroundColor: '#FFFFFF', borderRadius: 17, padding: 17, borderWidth: 1, borderColor: '#E9EEE7' },
   profileInfoLabel: { color: '#95A198', fontSize: 9, fontWeight: '900', letterSpacing: 1.3, marginBottom: 7 },
