@@ -1,5 +1,5 @@
 {
-    "expo": {
+  "expo": {
     "name": "Hogar Feliz",
     "slug": "hogar-feliz",
     "owner": "johan27pms-team",
@@ -8,7 +8,10 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.hogarfeliz.app",
-      "googleServicesFile": "./google-services.json"
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#14144F"
+      }
     },
     "web": {
       "bundler": "metro",
@@ -18,12 +21,21 @@
       "baseUrl": "/hogar-feliz"
     },
     "plugins": [
-      "expo-notifications"
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "04ed8f90-8eac-4abd-a213-713f9c057d1e"
       }
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
