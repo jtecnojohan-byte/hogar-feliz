@@ -536,6 +536,7 @@ export default function App() {
 
       if (error) throw error;
       if (!task.completed) {
+        // La acción principal se completa sin servicios de notificación.
       }
       await loadLists(household.id);
     });
