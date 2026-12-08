@@ -634,6 +634,7 @@ export default function App() {
             setHousehold(null);
             setTasks([]);
             setItems([]);
+            setSettingsVisible(false);
             setScreen('home');
             Alert.alert(t('Ya saliste del hogar', 'You left the household'), t('Tu cuenta sigue activa. Puedes crear otro hogar o unirte con un código.', 'Your account is still active. You can create another household or join with a code.'));
           });
@@ -781,7 +782,7 @@ export default function App() {
                 <Text style={[s.link, darkMode && ds.link]}>{mode === 'signup' ? 'Ya tengo cuenta · Iniciar sesión' : '¿Primera vez? Crear una cuenta'}</Text>
               </TouchableOpacity>
             </View>
-            <Text style={[s.footer, darkMode && ds.footer]}>HECHO PARA VIVIR MEJOR EN EQUIPO</Text>
+            <Text style={[s.footer, darkMode && ds.footer]}>{t('HECHO PARA VIVIR MEJOR EN EQUIPO', 'MADE FOR BETTER LIVING, TOGETHER')}</Text>
           </ScrollView>
         ) : !household ? (
           <ScrollView contentContainerStyle={[s.setupPage, darkMode && ds.setupPage]} keyboardShouldPersistTaps="handled">
@@ -837,133 +838,133 @@ export default function App() {
                   <LinearGradient colors={['#087A55', '#38B98A', '#B2E8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.heroCard, darkMode && ds.heroCard]}>
                     <View style={[s.heroTopRow, darkMode && ds.heroTopRow]}>
                       <View>
-                        <Text style={[s.heroKicker, darkMode && ds.heroKicker]}>EL HOGAR DE HOY</Text>
+                        <Text style={[s.heroKicker, darkMode && ds.heroKicker]}>{t('EL HOGAR DE HOY', 'TODAY AT HOME')}</Text>
                         <Text style={[s.heroTitle, darkMode && ds.heroTitle]}>{household.name}</Text>
                       </View>
                       <View style={[s.heroHomeIcon, darkMode && ds.heroHomeIcon]}><Text style={[s.heroHomeGlyph, darkMode && ds.heroHomeGlyph]}>⌂</Text></View>
                     </View>
                     <View style={[s.progressHeading, darkMode && ds.progressHeading]}>
-                      <Text style={[s.progressTitle, darkMode && ds.progressTitle]}>Progreso de tareas</Text>
+                      <Text style={[s.progressTitle, darkMode && ds.progressTitle]}>{t('Progreso de tareas', 'Task progress')}</Text>
                       <Text style={[s.progressPercent, darkMode && ds.progressPercent]}>{progress}%</Text>
                     </View>
                     <View style={[s.progressTrack, darkMode && ds.progressTrack]}><View style={[[s.progressFill, darkMode && ds.progressFill], { width: progress + '%' }]} /></View>
-                    <Text style={[s.progressCaption, darkMode && ds.progressCaption]}>{completedTasks} de {tasks.length} tareas completadas</Text>
+                    <Text style={[s.progressCaption, darkMode && ds.progressCaption]}>{t(`${completedTasks} de ${tasks.length} tareas completadas`, `${completedTasks} of ${tasks.length} tasks completed`)}</Text>
                   </LinearGradient>
                   <View style={[s.statsRow, darkMode && ds.statsRow]}>
                     <TouchableOpacity style={[s.statCard, darkMode && ds.statCard]} onPress={() => setScreen('tasks')}>
                       <View style={[[s.statIcon, darkMode && ds.statIcon], { backgroundColor: '#E7F3EA' }]}><Text style={[s.statGlyph, darkMode && ds.statGlyph]}>✓</Text></View>
                       <Text style={[s.statNumber, darkMode && ds.statNumber]}>{tasks.length - completedTasks}</Text>
-                      <Text style={[s.statLabel, darkMode && ds.statLabel]}>Pendientes</Text>
+                      <Text style={[s.statLabel, darkMode && ds.statLabel]}>{t('Pendientes', 'Pending')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[s.statCard, darkMode && ds.statCard]} onPress={() => setScreen('shopping')}>
                       <View style={[[s.statIcon, darkMode && ds.statIcon], { backgroundColor: '#FFF1DA' }]}><Text style={[[s.statGlyph, darkMode && ds.statGlyph], { color: '#B77920' }]}>▤</Text></View>
                       <Text style={[s.statNumber, darkMode && ds.statNumber]}>{items.filter((item) => !item.completed).length}</Text>
-                      <Text style={[s.statLabel, darkMode && ds.statLabel]}>Por comprar</Text>
+                      <Text style={[s.statLabel, darkMode && ds.statLabel]}>{t('Por comprar', 'To buy')}</Text>
                     </TouchableOpacity>
                   </View>
                   <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}>
-                    <View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>Lo que sigue</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>Las tareas más recientes</Text></View>
-                    <TouchableOpacity onPress={() => setScreen('tasks')}><Text style={[s.seeAll, darkMode && ds.seeAll]}>Ver todas  →</Text></TouchableOpacity>
+                    <View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>{t('Lo que sigue', 'Up next')}</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{t('Las tareas más recientes', 'Your latest tasks')}</Text></View>
+                    <TouchableOpacity onPress={() => setScreen('tasks')}><Text style={[s.seeAll, darkMode && ds.seeAll]}>{t('Ver todas', 'View all')}  →</Text></TouchableOpacity>
                   </View>
                   {tasks.length === 0 ? (
-                    <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>✦</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>Todo empieza con una tarea</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>Agrega la primera y organicen el día en familia.</Text><TouchableOpacity style={[s.inlineAction, darkMode && ds.inlineAction]} onPress={() => setScreen('tasks')}><Text style={[s.inlineActionText, darkMode && ds.inlineActionText]}>Crear primera tarea  →</Text></TouchableOpacity></View>
+                    <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>✦</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>{t('Todo empieza con una tarea', 'It starts with one task')}</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>{t('Agrega la primera y organicen el día en familia.', 'Add your first task and plan the day together.')}</Text><TouchableOpacity style={[s.inlineAction, darkMode && ds.inlineAction]} onPress={() => setScreen('tasks')}><Text style={[s.inlineActionText, darkMode && ds.inlineActionText]}>{t('Crear primera tarea', 'Create first task')}  →</Text></TouchableOpacity></View>
                   ) : tasks.slice(0, 3).map((task) => (
                     <TouchableOpacity key={task.id} style={[s.taskCard, darkMode && ds.taskCard]} onPress={() => toggleTask(task)}>
                       <View style={[[s.taskCheck, darkMode && ds.taskCheck], task.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[s.taskCheckText, darkMode && ds.taskCheckText]}>{task.completed ? '✓' : ''}</Text></View>
-                      <View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], task.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{task.title}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{task.completed ? 'Completada' : 'Pendiente'}</Text></View>
+                      <View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], task.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{task.title}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{task.completed ? t('Completada', 'Completed') : t('Pendiente', 'Pending')}</Text></View>
                       <Text style={[s.taskArrow, darkMode && ds.taskArrow]}>›</Text>
                     </TouchableOpacity>
                   ))}
                   <TouchableOpacity style={[s.botEntryCard, darkMode && ds.botEntryCard]} onPress={() => setScreen('hogarbot')}>
                     <View style={[s.botEntryIcon, darkMode && ds.botEntryIcon]}><Text style={[s.botEntryGlyph, darkMode && ds.botEntryGlyph]}>✦</Text></View>
-                    <View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[s.botEntryTitle, darkMode && ds.botEntryTitle]}>Organiza con HogarBot</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>Recibe sugerencias para repartir las tareas.</Text></View>
+                    <View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[s.botEntryTitle, darkMode && ds.botEntryTitle]}>{t('Organiza con HogarBot', 'Organize with HogarBot')}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{t('Recibe sugerencias para repartir las tareas.', 'Get suggestions for sharing household tasks.')}</Text></View>
                     <Text style={[s.taskArrow, darkMode && ds.taskArrow]}>›</Text>
                   </TouchableOpacity>
                   <View style={[s.inviteStrip, darkMode && ds.inviteStrip]}>
-                    <View style={[s.inviteCopy, darkMode && ds.inviteCopy]}><Text style={[s.inviteTitle, darkMode && ds.inviteTitle]}>¿Falta alguien en el equipo?</Text><Text style={[s.inviteSubtitle, darkMode && ds.inviteSubtitle]}>Comparte el código familiar.</Text></View>
-                    <TouchableOpacity style={[s.inviteButton, darkMode && ds.inviteButton]} onPress={() => setScreen('profile')}><Text style={[s.inviteButtonText, darkMode && ds.inviteButtonText]}>Ver código</Text></TouchableOpacity>
+                    <View style={[s.inviteCopy, darkMode && ds.inviteCopy]}><Text style={[s.inviteTitle, darkMode && ds.inviteTitle]}>{t('¿Falta alguien en el equipo?', 'Is someone missing from the team?')}</Text><Text style={[s.inviteSubtitle, darkMode && ds.inviteSubtitle]}>{t('Comparte el código familiar.', 'Share your household code.')}</Text></View>
+                    <TouchableOpacity style={[s.inviteButton, darkMode && ds.inviteButton]} onPress={() => setSettingsVisible(true)}><Text style={[s.inviteButtonText, darkMode && ds.inviteButtonText]}>{t('Ver código', 'View code')}</Text></TouchableOpacity>
                   </View>
                 </>
               )}
 
               {screen === 'tasks' && (
                 <>
-                  <LinearGradient colors={['#8B78E6', '#B7A7F4', '#E2D9FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.sectionBanner, darkMode && ds.sectionBanner]}><Text style={[s.heroKicker, darkMode && ds.heroKicker]}>ORGANIZACIÓN DEL HOGAR</Text><Text style={[s.heroTitle, darkMode && ds.heroTitle]}>Tareas ✓</Text><Text style={[s.bannerSubtitle, darkMode && ds.bannerSubtitle]}>Cada pequeña ayuda cuenta.</Text></LinearGradient>
-                  <View style={[s.addCard, darkMode && ds.addCard]}><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>Nueva tarea</Text><TextInput style={[s.input, darkMode && ds.input]} placeholder="Ej. Lavar los platos" placeholderTextColor="#89948D" value={taskTitle} onChangeText={setTaskTitle} /><TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={addTask} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>＋ Añadir tarea</Text></TouchableOpacity></View>
+                  <LinearGradient colors={['#8B78E6', '#B7A7F4', '#E2D9FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.sectionBanner, darkMode && ds.sectionBanner]}><Text style={[s.heroKicker, darkMode && ds.heroKicker]} >{t('ORGANIZACIÓN DEL HOGAR', 'HOUSEHOLD ORGANIZATION')}</Text><Text style={[s.heroTitle, darkMode && ds.heroTitle]} >{t('Tareas', 'Tasks')} ✓</Text><Text style={[s.bannerSubtitle, darkMode && ds.bannerSubtitle]} >{t('Cada pequeña ayuda cuenta.', 'Every little bit helps.')}</Text></LinearGradient>
+                  <View style={[s.addCard, darkMode && ds.addCard]}><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>{t('Nueva tarea', 'New task')}</Text><TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Ej. Lavar los platos', 'e.g. Wash the dishes')} placeholderTextColor="#89948D" value={taskTitle} onChangeText={setTaskTitle} /><TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={addTask} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('＋ Añadir tarea', '＋ Add task')}</Text></TouchableOpacity></View>
                   <TouchableOpacity style={[s.botEntryCard, darkMode && ds.botEntryCard]} onPress={() => setScreen('hogarbot')}>
                     <View style={[s.botEntryIcon, darkMode && ds.botEntryIcon]}><Text style={[s.botEntryGlyph, darkMode && ds.botEntryGlyph]}>✦</Text></View>
-                    <View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[s.botEntryTitle, darkMode && ds.botEntryTitle]}>Pedir ayuda a HogarBot</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>Revisar y distribuir tareas pendientes.</Text></View>
+                    <View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[s.botEntryTitle, darkMode && ds.botEntryTitle]}>{t('Pedir ayuda a HogarBot', 'Ask HogarBot for help')}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{t('Revisar y distribuir tareas pendientes.', 'Review and share pending tasks.')}</Text></View>
                     <Text style={[s.taskArrow, darkMode && ds.taskArrow]}>›</Text>
                   </TouchableOpacity>
-                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>Todas las tareas</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{completedTasks} completadas · {tasks.length - completedTasks} pendientes</Text></View></View>
-                  {tasks.length === 0 ? <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>✓</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>Todavía no hay tareas</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>Añade una arriba para empezar.</Text></View> : tasks.map((task) => <TouchableOpacity key={task.id} style={[s.taskCard, darkMode && ds.taskCard]} onPress={() => toggleTask(task)}><View style={[[s.taskCheck, darkMode && ds.taskCheck], task.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[s.taskCheckText, darkMode && ds.taskCheckText]}>{task.completed ? '✓' : ''}</Text></View><View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], task.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{task.title}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{task.completed ? 'Completada' : 'Toca para marcar como hecha'}</Text></View><Text style={[s.taskArrow, darkMode && ds.taskArrow]}>›</Text></TouchableOpacity>)}
+                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('Todas las tareas', 'All tasks')}</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{t(`${completedTasks} completadas · ${tasks.length - completedTasks} pendientes`, `${completedTasks} completed · ${tasks.length - completedTasks} pending`)}</Text></View></View>
+                  {tasks.length === 0 ? <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>✓</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]} >{t('Todavía no hay tareas', 'No tasks yet')}</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>{t('Añade una arriba para empezar.', 'Add one above to get started.')}</Text></View> : tasks.map((task) => <TouchableOpacity key={task.id} style={[s.taskCard, darkMode && ds.taskCard]} onPress={() => toggleTask(task)}><View style={[[s.taskCheck, darkMode && ds.taskCheck], task.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[s.taskCheckText, darkMode && ds.taskCheckText]}>{task.completed ? '✓' : ''}</Text></View><View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], task.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{task.title}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{task.completed ? t('Completada', 'Completed') : t('Toca para marcar como hecha', 'Tap to mark as done')}</Text></View><Text style={[s.taskArrow, darkMode && ds.taskArrow]}>›</Text></TouchableOpacity>)}
                 </>
               )}
 
               {screen === 'hogarbot' && (
                 <>
                   <View style={[s.welcomeBlock, darkMode && ds.welcomeBlock]}>
-                    <Text style={[s.dateEyebrow, darkMode && ds.dateEyebrow]}>ASISTENTE DE TAREAS · HOGARBOT 2.0</Text>
+                    <Text style={[s.dateEyebrow, darkMode && ds.dateEyebrow]} >{t('ASISTENTE DE TAREAS · HOGARBOT 2.0', 'TASK ASSISTANT · HOGARBOT 2.0')}</Text>
                     <Text style={[s.pageTitle, darkMode && ds.pageTitle]}>HogarBot 🤖</Text>
-                    <Text style={[s.pageSubtitle, darkMode && ds.pageSubtitle]}>Propuestas orientativas para repartir tareas de forma más equilibrada.</Text>
+                    <Text style={[s.pageSubtitle, darkMode && ds.pageSubtitle]}>{t('Propuestas orientativas para repartir tareas de forma más equilibrada.', 'Helpful suggestions for sharing chores more fairly.')}</Text>
                   </View>
                   <LinearGradient colors={['#6544B8', '#9474E8', '#C9B8FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.botHeroCard, darkMode && ds.botHeroCard]}>
-                    <Text style={[s.botHeroTitle, darkMode && ds.botHeroTitle]}>Tu equipo, mejor organizado</Text>
-                    <Text style={[s.botHeroText, darkMode && ds.botHeroText]}>HogarBot combina equilibrio (50 %), rotación histórica (30 %) y disponibilidad/preferencias (20 %). Las propuestas son orientativas y solo se aplican cuando alguien acepta.</Text>
+                    <Text style={[s.botHeroTitle, darkMode && ds.botHeroTitle]} >{t('Tu equipo, mejor organizado', 'A more organized team')}</Text>
+                    <Text style={[s.botHeroText, darkMode && ds.botHeroText]}>{t('HogarBot combina equilibrio (50 %), rotación histórica (30 %) y disponibilidad/preferencias (20 %). Las propuestas son orientativas y solo se aplican cuando alguien acepta.', 'HogarBot balances fairness (50%), task rotation history (30%), and availability and preferences (20%). Suggestions are only applied after someone accepts them.')}</Text>
                   </LinearGradient>
                   <View style={[s.settingsCard, darkMode && ds.settingsCard]}>
-                    <Text style={[s.settingsTitle, darkMode && ds.settingsTitle]}>Mis preferencias</Text>
-                    <Text style={[s.sectionHint, darkMode && ds.sectionHint]}>Días disponibles: 0=domingo, 1=lunes ... 6=sábado.</Text>
+                    <Text style={[s.settingsTitle, darkMode && ds.settingsTitle]} >{t('Mis preferencias', 'My preferences')}</Text>
+                    <Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{t('Días disponibles: 0=domingo, 1=lunes ... 6=sábado.', 'Available days: 0=Sunday, 1=Monday ... 6=Saturday.')}</Text>
                     <TextInput style={[s.input, darkMode && ds.input]} value={availableDaysInput} onChangeText={setAvailableDaysInput} placeholder="0,1,2,3,4,5,6" placeholderTextColor="#89948D" />
-                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>Tareas que prefiero (palabras separadas por coma)</Text>
+                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>{t('Tareas que prefiero (palabras separadas por coma)', 'Tasks I prefer (comma-separated)')}</Text>
                     <TextInput style={[s.input, darkMode && ds.input]} value={preferredKeywordsInput} onChangeText={setPreferredKeywordsInput} placeholder="cocina, ordenar, plantas" placeholderTextColor="#89948D" />
-                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>Tareas que prefiero evitar</Text>
+                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>{t('Tareas que prefiero evitar', 'Tasks I prefer to avoid')}</Text>
                     <TextInput style={[s.input, darkMode && ds.input]} value={avoidedKeywordsInput} onChangeText={setAvoidedKeywordsInput} placeholder="baño, ventanas..." placeholderTextColor="#89948D" />
-                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>Máximo de tareas por semana</Text>
+                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>{t('Máximo de tareas por semana', 'Weekly task limit')}</Text>
                     <TextInput style={[s.input, darkMode && ds.input]} value={maxTasksPerWeekInput} onChangeText={setMaxTasksPerWeekInput} keyboardType="number-pad" placeholder="7" placeholderTextColor="#89948D" />
-                    <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={saveBotPreferences} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>Guardar mis preferencias</Text></TouchableOpacity>
+                    <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={saveBotPreferences} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('Guardar mis preferencias', 'Save my preferences')}</Text></TouchableOpacity>
                   </View>
                   {isHouseholdAdmin && <View style={[s.settingsCard, darkMode && ds.settingsCard]}>
-                    <Text style={[s.settingsTitle, darkMode && ds.settingsTitle]}>Configuración del administrador</Text>
-                    <Text style={[s.sectionHint, darkMode && ds.sectionHint]}>Pesos del algoritmo: equilibrio 50 % · rotación 30 % · disponibilidad 20 %.</Text>
-                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>Máximo de tareas por día</Text>
+                    <Text style={[s.settingsTitle, darkMode && ds.settingsTitle]} >{t('Configuración del administrador', 'Admin settings')}</Text>
+                    <Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{t('Pesos del algoritmo: equilibrio 50 % · rotación 30 % · disponibilidad 20 %.', 'Algorithm weights: fairness 50% · rotation 30% · availability 20%.')}</Text>
+                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>{t('Máximo de tareas por día', 'Daily task limit')}</Text>
                     <TextInput style={[s.input, darkMode && ds.input]} value={maxTasksPerDayInput} onChangeText={setMaxTasksPerDayInput} keyboardType="number-pad" placeholder="3" placeholderTextColor="#89948D" />
-                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>Días que se revisan para la rotación</Text>
+                    <Text style={[s.settingsLabel, darkMode && ds.settingsLabel]}>{t('Días que se revisan para la rotación', 'Days considered for rotation')}</Text>
                     <TextInput style={[s.input, darkMode && ds.input]} value={fairnessWindowInput} onChangeText={setFairnessWindowInput} keyboardType="number-pad" placeholder="14" placeholderTextColor="#89948D" />
-                    <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={saveBotSettings} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>Guardar configuración general</Text></TouchableOpacity>
+                    <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={saveBotSettings} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('Guardar configuración general', 'Save general settings')}</Text></TouchableOpacity>
                   </View>}
-                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>Propuestas de asignación</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{suggestions.length} tareas pendientes sin asignar · {members.length} integrantes</Text></View></View>
+                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('Propuestas de asignación', 'Assignment suggestions')}</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{suggestions.length} tareas pendientes sin asignar · {members.length} integrantes</Text></View></View>
                   {members.length === 0 ? (
-                    <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>No encontramos integrantes</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>Revisa que los miembros del hogar tengan su perfil creado.</Text></View>
+                    <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>{t('No encontramos integrantes', 'No household members found')}</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>{t('Revisa que los miembros del hogar tengan su perfil creado.', 'Make sure household members have a profile.')}</Text></View>
                   ) : suggestions.length === 0 ? (
-                    <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>✓</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>No hay propuestas por ahora</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>Agrega tareas sin asignar para que HogarBot pueda sugerir una distribución.</Text></View>
+                    <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>✓</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>{t('No hay propuestas por ahora', 'No suggestions right now')}</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>{t('Agrega tareas sin asignar para que HogarBot pueda sugerir una distribución.', 'Add unassigned tasks so HogarBot can suggest how to share them.')}</Text></View>
                   ) : suggestions.map((suggestion) => (
                     <View key={suggestion.task.id} style={[s.botSuggestionCard, darkMode && ds.botSuggestionCard]}>
                       <Text style={[s.botTaskTitle, darkMode && ds.botTaskTitle]}>{suggestion.task.title}</Text>
-                      <Text style={[s.botSuggestionText, darkMode && ds.botSuggestionText]}>Sugerencia: {suggestion.member.display_name}</Text>
-                      <Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{suggestion.reason} Puntuación orientativa: {suggestion.score}/100.</Text>
+                      <Text style={[s.botSuggestionText, darkMode && ds.botSuggestionText]}>{t('Sugerencia:', 'Suggested for:')} {suggestion.member.display_name}</Text>
+                      <Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{suggestion.reason} {t('Puntuación orientativa:', 'Suggested score:')} {suggestion.score}/100.</Text>
                       <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} disabled={busy} onPress={() => run(async () => {
                         if (!household) return;
                         const { error } = await supabase.from('tasks').update({ assigned_to: suggestion.member.user_id }).eq('id', suggestion.task.id).eq('household_id', household.id).eq('completed', false).is('assigned_to', null);
                         if (error) throw error;
                         await loadLists(household.id);
-                      })}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>Aceptar asignación</Text></TouchableOpacity>
+                      })}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('Aceptar asignación', 'Accept assignment')}</Text></TouchableOpacity>
                     </View>
                   ))}
-                  <View style={[s.botNoteCard, darkMode && ds.botNoteCard]}><Text style={[s.botNoteTitle, darkMode && ds.botNoteTitle]}>Así funciona HogarBot 2.0</Text><Text style={[s.botNoteText, darkMode && ds.botNoteText]}>Las preferencias se guardan por integrante; el administrador controla los límites generales. El historial empieza a contar desde esta actualización. HogarBot propone tareas pendientes sin responsable y nunca asigna nada sin confirmación.</Text></View>
+                  <View style={[s.botNoteCard, darkMode && ds.botNoteCard]}><Text style={[s.botNoteTitle, darkMode && ds.botNoteTitle]} >{t('Así funciona HogarBot 2.0', 'How HogarBot 2.0 works')}</Text><Text style={[s.botNoteText, darkMode && ds.botNoteText]}>Las preferencias se guardan por integrante; el administrador controla los límites generales. El historial empieza a contar desde esta actualización. HogarBot propone tareas pendientes sin responsable y nunca asigna nada sin confirmación.</Text></View>
                 </>
               )}
 
               {screen === 'shopping' && (
                 <>
-                  <LinearGradient colors={['#168BA5', '#45C6D1', '#B5F0E8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.sectionBanner, darkMode && ds.sectionBanner]}><Text style={[s.heroKicker, darkMode && ds.heroKicker]}>LISTA COMPARTIDA</Text><Text style={[s.heroTitle, darkMode && ds.heroTitle]}>Compras ▤</Text><Text style={[s.bannerSubtitle, darkMode && ds.bannerSubtitle]}>Que no se quede nada por fuera.</Text></LinearGradient>
-                  <View style={[s.addCard, darkMode && ds.addCard]}><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>Agregar producto</Text><TextInput style={[s.input, darkMode && ds.input]} placeholder="Ej. Leche, arroz, huevos..." placeholderTextColor="#89948D" value={itemName} onChangeText={setItemName} /><TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={addItem} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>＋ Añadir a la lista</Text></TouchableOpacity></View>
-                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>Lista del hogar</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{items.filter((item) => !item.completed).length} por comprar · {items.filter((item) => item.completed).length} listos</Text></View></View>
-                  {items.length === 0 ? <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>▤</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>Tu lista está vacía</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>Agrega lo que necesitan comprar.</Text></View> : items.map((item) => <TouchableOpacity key={item.id} style={[s.taskCard, darkMode && ds.taskCard]} onPress={() => toggleItem(item)}><View style={[[s.taskCheck, darkMode && ds.taskCheck], item.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[s.taskCheckText, darkMode && ds.taskCheckText]}>{item.completed ? '✓' : ''}</Text></View><View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], item.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{item.name}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{item.completed ? 'Ya está en casa' : 'Pendiente de comprar'}</Text></View><Text style={[s.taskArrow, darkMode && ds.taskArrow]}>›</Text></TouchableOpacity>)}
+                  <LinearGradient colors={['#168BA5', '#45C6D1', '#B5F0E8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.sectionBanner, darkMode && ds.sectionBanner]}><Text style={[s.heroKicker, darkMode && ds.heroKicker]} >{t('LISTA COMPARTIDA', 'SHARED SHOPPING LIST')}</Text><Text style={[s.heroTitle, darkMode && ds.heroTitle]} >{t('Compras', 'Shopping')} ▤</Text><Text style={[s.bannerSubtitle, darkMode && ds.bannerSubtitle]} >{t('Que no se quede nada por fuera.', 'Make sure nothing gets missed.')}</Text></LinearGradient>
+                  <View style={[s.addCard, darkMode && ds.addCard]}><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('Agregar producto', 'Add an item')}</Text><TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Ej. Leche, arroz, huevos...', 'e.g. Milk, rice, eggs...')} placeholderTextColor="#89948D" value={itemName} onChangeText={setItemName} /><TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={addItem} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('＋ Añadir a la lista', '＋ Add to list')}</Text></TouchableOpacity></View>
+                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('Lista del hogar', 'Household list')}</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{t(`${items.filter((item) => !item.completed).length} por comprar · ${items.filter((item) => item.completed).length} listos`, `${items.filter((item) => !item.completed).length} to buy · ${items.filter((item) => item.completed).length} ready`)}</Text></View></View>
+                  {items.length === 0 ? <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyIcon, darkMode && ds.emptyIcon]}>▤</Text><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]} >{t('Tu lista está vacía', 'Your list is empty')}</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>{t('Agrega lo que necesitan comprar.', 'Add the things you need to buy.')}</Text></View> : items.map((item) => <TouchableOpacity key={item.id} style={[s.taskCard, darkMode && ds.taskCard]} onPress={() => toggleItem(item)}><View style={[[s.taskCheck, darkMode && ds.taskCheck], item.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[s.taskCheckText, darkMode && ds.taskCheckText]}>{item.completed ? '✓' : ''}</Text></View><View style={[s.taskCopy, darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], item.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{item.name}</Text><Text style={[s.taskMeta, darkMode && ds.taskMeta]}>{item.completed ? t('Ya está en casa', 'Already at home') : t('Pendiente de comprar', 'Still to buy')}</Text></View><Text style={[s.taskArrow, darkMode && ds.taskArrow]}>›</Text></TouchableOpacity>)}
                 </>
               )}
 
-              <Text style={[s.footer, darkMode && ds.footer]}>HECHO PARA VIVIR MEJOR EN EQUIPO</Text>
+              <Text style={[s.footer, darkMode && ds.footer]}>{t('HECHO PARA VIVIR MEJOR EN EQUIPO', 'MADE FOR BETTER LIVING, TOGETHER')}</Text>
             </ScrollView>
             <BottomNav />
 
@@ -1219,4 +1220,9 @@ const ds = StyleSheet.create({
   settingsAccountAvatarText:{color:'#D6F0DD'}, settingsAccountName:{color:'#E7F1E9'},
   settingsDescription:{color:'#A7B8AD'}, settingsRowTitle:{color:'#D6F0DD'},
   settingsDisableButton:{borderColor:'#69443F',backgroundColor:'#332522'}, settingsDisableText:{color:'#F0B3A8'},
+  botSuggestionCard:{backgroundColor:'#1D2D24',borderColor:'#35483B'}, botTaskTitle:{color:'#E7F1E9'}, botSuggestionText:{color:'#75C99B'},
+  inviteButton:{backgroundColor:'#294334'}, inviteButtonText:{color:'#D6F0DD'}, taskCheck:{borderColor:'#60756A'},
+  leaveHouseholdButton:{backgroundColor:'#332522',borderColor:'#69443F'}, leaveHouseholdText:{color:'#F0B3A8'},
+  logoutButton:{backgroundColor:'#332522',borderColor:'#69443F'}, logoutText:{color:'#F0B3A8'},
+
 });
