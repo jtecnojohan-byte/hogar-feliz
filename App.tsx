@@ -3,6 +3,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
+  Pressable,
+  Switch,
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
@@ -64,6 +67,8 @@ export default function App() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [language, setLanguage] = useState<'es' | 'en'>('es');
+  const [darkMode, setDarkMode] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricPassword, setBiometricPassword] = useState('');
 
@@ -92,6 +97,10 @@ export default function App() {
 
   useEffect(() => {
     SecureStore.getItemAsync('hogar-feliz-biometric-enabled').then((value) => setBiometricEnabled(value === 'true')).catch(() => setBiometricEnabled(false));
+  }, []);
+
+  useEffect(() => {
+    SecureStore.getItemAsync('hogar-feliz-dark-mode').then((value) => setDarkMode(value === 'true')).catch(() => setDarkMode(false));
   }, []);
 
   useEffect(() => {
@@ -149,6 +158,12 @@ export default function App() {
     setLanguage(next);
     try { await SecureStore.setItemAsync('hogar-feliz-language', next); }
     catch { Alert.alert(t('Aviso', 'Notice'), t('No se pudo guardar el idioma en este dispositivo.', 'Could not save the language on this device.')); }
+  };
+
+  const changeDarkMode = async (next: boolean) => {
+    setDarkMode(next);
+    try { await SecureStore.setItemAsync('hogar-feliz-dark-mode', String(next)); }
+    catch { setDarkMode(!next); Alert.alert(t('Aviso', 'Notice'), t('No se pudo guardar el tema en este dispositivo.', 'Could not save this appearance setting on your device.')); }
   };
 
   const changeEmail = () => run(async () => {
@@ -256,6 +271,18 @@ export default function App() {
   });
 
   const loadHousehold = useCallback(async (id: string, preferredHouseholdId?: string) => {
+    const [{ data: authData }, { data: ownProfile }] = await Promise.all([
+      supabase.auth.getUser(),
+      supabase.from('profiles').select('display_name').eq('user_id', id).maybeSingle(),
+    ]);
+    const savedName = ownProfile?.display_name?.trim() || authData.user?.user_metadata?.display_name?.trim() || authData.user?.email?.split('@')[0] || '';
+    if (savedName) {
+      setDisplayName(savedName);
+      if (!ownProfile?.display_name?.trim()) {
+        const { error: profileSaveError } = await supabase.from('profiles').upsert({ user_id: id, display_name: savedName }, { onConflict: 'user_id' });
+        if (profileSaveError) console.warn('No se pudo guardar el perfil:', profileSaveError.message);
+      }
+    }
     let householdId = preferredHouseholdId;
 
     // Después de crear/unirse, usa directamente el UUID devuelto por la función RPC.
@@ -465,12 +492,12 @@ export default function App() {
         throw new Error('Escribe el nombre de la familia.');
       }
 
+      const memberName = displayName.trim() || email.split('@')[0] || 'Integrante';
+      const { error: metadataError } = await supabase.auth.updateUser({ data: { display_name: memberName } });
+      if (metadataError) throw metadataError;
       const code = Math.random().toString(36).slice(2, 8).toUpperCase();
-
       const { data: householdId, error } = await supabase.rpc('create_household', {
-        p_name: familyName.trim(),
-        p_invite_code: code,
-        p_display_name: displayName.trim() || email.split('@')[0],
+        p_name: familyName.trim(), p_invite_code: code, p_display_name: memberName,
       });
 
       if (error) throw error;
@@ -491,9 +518,11 @@ export default function App() {
         throw new Error('Escribe el código familiar.');
       }
 
+      const memberName = displayName.trim() || email.split('@')[0] || 'Integrante';
+      const { error: metadataError } = await supabase.auth.updateUser({ data: { display_name: memberName } });
+      if (metadataError) throw metadataError;
       const { data: householdId, error } = await supabase.rpc('join_household_by_code', {
-        p_code: inviteCode.trim().toUpperCase(),
-        p_display_name: displayName.trim() || email.split('@')[0],
+        p_code: inviteCode.trim().toUpperCase(), p_display_name: memberName,
       });
 
       if (error) throw error;
@@ -575,6 +604,7 @@ export default function App() {
 
   const signOut = () =>
     run(async () => {
+      setSettingsVisible(false);
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
     });
@@ -694,12 +724,12 @@ export default function App() {
 
   if (loading) {
     return (
-      <SafeAreaView style={s.safe}>
-        <ExpoStatusBar style="dark" />
-        <View style={s.loadingWrap}>
-          <View style={s.brandMark}><Text style={s.brandMarkText}>⌂</Text></View>
+      <SafeAreaView style={[[s.safe, darkMode && ds.safe], darkMode && ds.safe]}>
+        <ExpoStatusBar style={darkMode ? 'light' : 'dark'} />
+        <View style={[[s.loadingWrap, darkMode && ds.loadingWrap], darkMode && ds.loadingWrap]}>
+          <View style={[[s.brandMark, darkMode && ds.brandMark], darkMode && ds.brandMark]}><Text style={[[s.brandMarkText, darkMode && ds.brandMarkText], darkMode && ds.brandMarkText]}>⌂</Text></View>
           <ActivityIndicator size="large" color="#247A58" />
-          <Text style={s.helper}>Preparando tu hogar...</Text>
+          <Text style={[[s.helper, darkMode && ds.helper], darkMode && ds.helper]}>Preparando tu hogar...</Text>
         </View>
       </SafeAreaView>
     );
@@ -707,266 +737,295 @@ export default function App() {
 
 
   const BottomNav = () => (
-    <View style={s.bottomNav}>
+    <View style={[[s.bottomNav, darkMode && ds.bottomNav], darkMode && ds.bottomNav]}>
       {([
         ['home', '⌂', t('Inicio', 'Home')],
         ['tasks', '✓', t('Tareas', 'Tasks')],
         ['shopping', '▤', t('Compras', 'Shopping')],
-        ['profile', '◉', t('Perfil', 'Profile')],
+        ['profile', '⚙', t('Ajustes', 'Settings')],
       ] as const).map(([key, glyph, label]) => (
-        <TouchableOpacity key={key} style={s.navItem} onPress={() => setScreen(key)}>
-          <View style={[s.navIconWrap, screen === key && s.navIconActive]}>
-            <Text style={[s.navGlyph, screen === key && s.navGlyphActive]}>{glyph}</Text>
+        <TouchableOpacity key={key} style={[[s.navItem, darkMode && ds.navItem], darkMode && ds.navItem]} onPress={() => key === 'profile' ? setSettingsVisible(true) : setScreen(key)}>
+          <View style={[[s.navIconWrap, darkMode && ds.navIconWrap], screen === key && [s.navIconActive, darkMode && ds.navIconActive]]}>
+            <Text style={[[s.navGlyph, darkMode && ds.navGlyph], screen === key && [s.navGlyphActive, darkMode && ds.navGlyphActive]]}>{glyph}</Text>
           </View>
-          <Text style={[s.navLabel, screen === key && s.navLabelActive]}>{label}</Text>
+          <Text style={[[s.navLabel, darkMode && ds.navLabel], screen === key && [s.navLabelActive, darkMode && ds.navLabelActive]]}>{label}</Text>
         </TouchableOpacity>
       ))}
     </View>
   );
 
   return (
-    <SafeAreaView style={s.safe}>
-      <ExpoStatusBar style="dark" />
-      <StatusBar barStyle="dark-content" backgroundColor="#F6F8F5" />
+    <SafeAreaView style={[[s.safe, darkMode && ds.safe], darkMode && ds.safe]}>
+      <ExpoStatusBar style={darkMode ? 'light' : 'dark'} />
+      <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} backgroundColor={darkMode ? "#101A16" : "#F6F8F5"} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {!sessionEmail ? (
-          <ScrollView contentContainerStyle={s.authPage} keyboardShouldPersistTaps="handled">
-            <View style={s.authBrand}>
-              <View style={s.brandMark}><Text style={s.brandMarkText}>⌂</Text></View>
-              <Text style={s.brand}>Hogar Feliz</Text>
-              <Text style={s.tagline}>Una casa, un equipo.</Text>
+          <ScrollView contentContainerStyle={[s.authPage, darkMode && ds.authPage]} keyboardShouldPersistTaps="handled">
+            <View style={[[s.authBrand, darkMode && ds.authBrand], darkMode && ds.authBrand]}>
+              <View style={[[s.brandMark, darkMode && ds.brandMark], darkMode && ds.brandMark]}><Text style={[[s.brandMarkText, darkMode && ds.brandMarkText], darkMode && ds.brandMarkText]}>⌂</Text></View>
+              <Text style={[[s.brand, darkMode && ds.brand], darkMode && ds.brand]}>Hogar Feliz</Text>
+              <Text style={[[s.tagline, darkMode && ds.tagline], darkMode && ds.tagline]}>Una casa, un equipo.</Text>
             </View>
-            <View style={s.authCard}>
-              <Text style={s.eyebrow}>BIENVENIDO A CASA</Text>
-              <Text style={s.authTitle}>{mode === 'signup' ? 'Tu hogar empieza aquí.' : 'Qué bueno verte.'}</Text>
-              <Text style={s.subtitle}>{mode === 'signup' ? 'Crea tu cuenta y empieza a organizarte en equipo.' : 'Entra y pongamos todo en orden, juntos.'}</Text>
-              {mode === 'signup' && <TextInput style={s.input} placeholder="Tu nombre" placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />}
-              <TextInput style={s.input} placeholder="Correo electrónico" placeholderTextColor="#89948D" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-              <TextInput style={s.input} placeholder="Contraseña (mínimo 6 caracteres)" placeholderTextColor="#89948D" secureTextEntry value={password} onChangeText={setPassword} />
-              <TouchableOpacity style={s.primaryButton} onPress={mode === 'signup' ? signUp : signIn} disabled={busy}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryButtonText}>{mode === 'signup' ? 'Crear mi cuenta  →' : 'Iniciar sesión  →'}</Text>}
+            <View style={[[s.authCard, darkMode && ds.authCard], darkMode && ds.authCard]}>
+              <Text style={[[s.eyebrow, darkMode && ds.eyebrow], darkMode && ds.eyebrow]}>BIENVENIDO A CASA</Text>
+              <Text style={[[s.authTitle, darkMode && ds.authTitle], darkMode && ds.authTitle]}>{mode === 'signup' ? 'Tu hogar empieza aquí.' : 'Qué bueno verte.'}</Text>
+              <Text style={[[s.subtitle, darkMode && ds.subtitle], darkMode && ds.subtitle]}>{mode === 'signup' ? 'Crea tu cuenta y empieza a organizarte en equipo.' : 'Entra y pongamos todo en orden, juntos.'}</Text>
+              {mode === 'signup' && <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Tu nombre" placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />}
+              <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Correo electrónico" placeholderTextColor="#89948D" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+              <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Contraseña (mínimo 6 caracteres)" placeholderTextColor="#89948D" secureTextEntry value={password} onChangeText={setPassword} />
+              <TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} onPress={mode === 'signup' ? signUp : signIn} disabled={busy}>
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>{mode === 'signup' ? 'Crear mi cuenta  →' : 'Iniciar sesión  →'}</Text>}
               </TouchableOpacity>
-              {mode === 'signin' && biometricEnabled && <TouchableOpacity style={[s.outlineButton, { marginTop: 12 }]} onPress={signInWithBiometrics} disabled={busy}><Text style={s.outlineButtonText}>{t('Entrar con huella o rostro', 'Sign in with fingerprint or face')}</Text></TouchableOpacity>}
-              <TouchableOpacity onPress={() => setMode(mode === 'signup' ? 'signin' : 'signup')} style={s.authLinkWrap}>
-                <Text style={s.link}>{mode === 'signup' ? 'Ya tengo cuenta · Iniciar sesión' : '¿Primera vez? Crear una cuenta'}</Text>
+              {mode === 'signin' && biometricEnabled && <TouchableOpacity style={[[s.outlineButton, darkMode && ds.outlineButton], { marginTop: 12 }]} onPress={signInWithBiometrics} disabled={busy}><Text style={[[s.outlineButtonText, darkMode && ds.outlineButtonText], darkMode && ds.outlineButtonText]}>{t('Entrar con huella o rostro', 'Sign in with fingerprint or face')}</Text></TouchableOpacity>}
+              <TouchableOpacity onPress={() => setMode(mode === 'signup' ? 'signin' : 'signup')} style={[[s.authLinkWrap, darkMode && ds.authLinkWrap], darkMode && ds.authLinkWrap]}>
+                <Text style={[[s.link, darkMode && ds.link], darkMode && ds.link]}>{mode === 'signup' ? 'Ya tengo cuenta · Iniciar sesión' : '¿Primera vez? Crear una cuenta'}</Text>
               </TouchableOpacity>
             </View>
-            <Text style={s.footer}>HECHO PARA VIVIR MEJOR EN EQUIPO</Text>
+            <Text style={[[s.footer, darkMode && ds.footer], darkMode && ds.footer]}>HECHO PARA VIVIR MEJOR EN EQUIPO</Text>
           </ScrollView>
         ) : !household ? (
-          <ScrollView contentContainerStyle={s.setupPage} keyboardShouldPersistTaps="handled">
-            <View style={s.setupTop}>
-              <View style={s.brandMark}><Text style={s.brandMarkText}>⌂</Text></View>
-              <Text style={s.brand}>Hogar Feliz</Text>
+          <ScrollView contentContainerStyle={[s.setupPage, darkMode && ds.setupPage]} keyboardShouldPersistTaps="handled">
+            <View style={[[s.setupTop, darkMode && ds.setupTop], darkMode && ds.setupTop]}>
+              <View style={[[s.brandMark, darkMode && ds.brandMark], darkMode && ds.brandMark]}><Text style={[[s.brandMarkText, darkMode && ds.brandMarkText], darkMode && ds.brandMarkText]}>⌂</Text></View>
+              <Text style={[[s.brand, darkMode && ds.brand], darkMode && ds.brand]}>Hogar Feliz</Text>
             </View>
-            <View style={s.setupIntro}>
-              <Text style={s.eyebrow}>UN NUEVO COMIENZO</Text>
-              <Text style={s.authTitle}>Armemos tu equipo.</Text>
-              <Text style={s.subtitle}>Crea el espacio de tu familia o únete con un código que te compartieron.</Text>
+            <View style={[[s.setupIntro, darkMode && ds.setupIntro], darkMode && ds.setupIntro]}>
+              <Text style={[[s.eyebrow, darkMode && ds.eyebrow], darkMode && ds.eyebrow]}>UN NUEVO COMIENZO</Text>
+              <Text style={[[s.authTitle, darkMode && ds.authTitle], darkMode && ds.authTitle]}>Armemos tu equipo.</Text>
+              <Text style={[[s.subtitle, darkMode && ds.subtitle], darkMode && ds.subtitle]}>Crea el espacio de tu familia o únete con un código que te compartieron.</Text>
             </View>
-            <View style={s.setupCard}>
-              <Text style={s.sectionTitle}>Crear un hogar</Text>
-              <TextInput style={s.input} placeholder="Tu nombre para mostrar" placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />
-              <TextInput style={s.input} placeholder="Nombre de la familia" placeholderTextColor="#89948D" value={familyName} onChangeText={setFamilyName} />
-              <TouchableOpacity style={s.primaryButton} onPress={createFamily} disabled={busy}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryButtonText}>＋ Crear hogar</Text>}
+            <View style={[[s.setupCard, darkMode && ds.setupCard], darkMode && ds.setupCard]}>
+              <Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>Crear un hogar</Text>
+              <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Tu nombre para mostrar" placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />
+              <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Nombre de la familia" placeholderTextColor="#89948D" value={familyName} onChangeText={setFamilyName} />
+              <TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} onPress={createFamily} disabled={busy}>
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>＋ Crear hogar</Text>}
               </TouchableOpacity>
             </View>
-            <View style={s.joinCard}>
-              <Text style={s.sectionTitle}>¿Ya tienes un código?</Text>
-              <TextInput style={s.input} placeholder="Escribe el código familiar" placeholderTextColor="#89948D" autoCapitalize="characters" value={inviteCode} onChangeText={setInviteCode} />
-              <TouchableOpacity style={s.outlineButton} onPress={joinFamily} disabled={busy}>
-                <Text style={s.outlineButtonText}>Unirme a un hogar  →</Text>
+            <View style={[[s.joinCard, darkMode && ds.joinCard], darkMode && ds.joinCard]}>
+              <Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>¿Ya tienes un código?</Text>
+              <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Escribe el código familiar" placeholderTextColor="#89948D" autoCapitalize="characters" value={inviteCode} onChangeText={setInviteCode} />
+              <TouchableOpacity style={[[s.outlineButton, darkMode && ds.outlineButton], darkMode && ds.outlineButton]} onPress={joinFamily} disabled={busy}>
+                <Text style={[[s.outlineButtonText, darkMode && ds.outlineButtonText], darkMode && ds.outlineButtonText]}>Unirme a un hogar  →</Text>
               </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={signOut} style={s.authLinkWrap}><Text style={s.link}>Cerrar sesión</Text></TouchableOpacity>
+            <TouchableOpacity onPress={signOut} style={[[s.authLinkWrap, darkMode && ds.authLinkWrap], darkMode && ds.authLinkWrap]}><Text style={[[s.link, darkMode && ds.link], darkMode && ds.link]}>Cerrar sesión</Text></TouchableOpacity>
           </ScrollView>
         ) : (
           <>
-            <ScrollView style={s.mainScroll} contentContainerStyle={s.mainContent} keyboardShouldPersistTaps="handled">
-              <View style={s.topBar}>
-                <View style={s.topBrand}>
-                  <View style={s.smallBrandMark}><Text style={s.smallBrandMarkText}>⌂</Text></View>
+            <ScrollView style={[[s.mainScroll, darkMode && ds.mainScroll], darkMode && ds.mainScroll]} contentContainerStyle={[s.mainContent, darkMode && ds.mainContent]} keyboardShouldPersistTaps="handled">
+              <View style={[[s.topBar, darkMode && ds.topBar], darkMode && ds.topBar]}>
+                <View style={[[s.topBrand, darkMode && ds.topBrand], darkMode && ds.topBrand]}>
+                  <View style={[[s.smallBrandMark, darkMode && ds.smallBrandMark], darkMode && ds.smallBrandMark]}><Text style={[[s.smallBrandMarkText, darkMode && ds.smallBrandMarkText], darkMode && ds.smallBrandMarkText]}>⌂</Text></View>
                   <View>
-                    <Text style={s.topBrandName}>Hogar Feliz</Text>
-                    <Text style={s.topBrandCaption}>TU ESPACIO EN EQUIPO</Text>
+                    <Text style={[[s.topBrandName, darkMode && ds.topBrandName], darkMode && ds.topBrandName]}>Hogar Feliz</Text>
+                    <Text style={[[s.topBrandCaption, darkMode && ds.topBrandCaption], darkMode && ds.topBrandCaption]}>TU ESPACIO EN EQUIPO</Text>
                   </View>
                 </View>
-                <TouchableOpacity style={s.avatarButton} onPress={() => setScreen('profile')}>
-                  <Text style={s.avatarText}>{(displayName || sessionEmail || 'H').charAt(0).toUpperCase()}</Text>
+                <TouchableOpacity style={[[s.avatarButton, darkMode && ds.avatarButton], darkMode && ds.avatarButton]} onPress={() => setSettingsVisible(true)} accessibilityRole="button" accessibilityLabel={t('Abrir ajustes', 'Open settings')}>
+                  <Text style={[[s.avatarText, darkMode && ds.avatarText], darkMode && ds.avatarText]}>⚙</Text>
                 </TouchableOpacity>
               </View>
 
               {screen === 'home' && (
                 <>
-                  <View style={s.welcomeBlock}>
-                    <Text style={s.dateEyebrow}>TU RESUMEN FAMILIAR</Text>
-                    <Text style={s.pageTitle}>¡Hola, {displayName.trim() || 'equipo'}! 👋</Text>
-                    <Text style={s.pageSubtitle}>Un poquito cada uno hace la diferencia.</Text>
+                  <View style={[[s.welcomeBlock, darkMode && ds.welcomeBlock], darkMode && ds.welcomeBlock]}>
+                    <Text style={[[s.dateEyebrow, darkMode && ds.dateEyebrow], darkMode && ds.dateEyebrow]}>{t('TU RESUMEN FAMILIAR', 'YOUR FAMILY DASHBOARD')}</Text>
+                    <Text style={[[s.pageTitle, darkMode && ds.pageTitle], darkMode && ds.pageTitle]}>{t('¡Hola,', 'Hi,')} {displayName.trim() || t('equipo', 'there')}! 👋</Text>
+                    <Text style={[[s.pageSubtitle, darkMode && ds.pageSubtitle], darkMode && ds.pageSubtitle]}>{t('Un poquito cada uno hace la diferencia.', 'A little help from everyone makes a difference.')}</Text>
                   </View>
-                  <LinearGradient colors={['#087A55', '#38B98A', '#B2E8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.heroCard}>
-                    <View style={s.heroTopRow}>
+                  <LinearGradient colors={['#087A55', '#38B98A', '#B2E8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[[s.heroCard, darkMode && ds.heroCard], darkMode && ds.heroCard]}>
+                    <View style={[[s.heroTopRow, darkMode && ds.heroTopRow], darkMode && ds.heroTopRow]}>
                       <View>
-                        <Text style={s.heroKicker}>EL HOGAR DE HOY</Text>
-                        <Text style={s.heroTitle}>{household.name}</Text>
+                        <Text style={[[s.heroKicker, darkMode && ds.heroKicker], darkMode && ds.heroKicker]}>EL HOGAR DE HOY</Text>
+                        <Text style={[[s.heroTitle, darkMode && ds.heroTitle], darkMode && ds.heroTitle]}>{household.name}</Text>
                       </View>
-                      <View style={s.heroHomeIcon}><Text style={s.heroHomeGlyph}>⌂</Text></View>
+                      <View style={[[s.heroHomeIcon, darkMode && ds.heroHomeIcon], darkMode && ds.heroHomeIcon]}><Text style={[[s.heroHomeGlyph, darkMode && ds.heroHomeGlyph], darkMode && ds.heroHomeGlyph]}>⌂</Text></View>
                     </View>
-                    <View style={s.progressHeading}>
-                      <Text style={s.progressTitle}>Progreso de tareas</Text>
-                      <Text style={s.progressPercent}>{progress}%</Text>
+                    <View style={[[s.progressHeading, darkMode && ds.progressHeading], darkMode && ds.progressHeading]}>
+                      <Text style={[[s.progressTitle, darkMode && ds.progressTitle], darkMode && ds.progressTitle]}>Progreso de tareas</Text>
+                      <Text style={[[s.progressPercent, darkMode && ds.progressPercent], darkMode && ds.progressPercent]}>{progress}%</Text>
                     </View>
-                    <View style={s.progressTrack}><View style={[s.progressFill, { width: progress + '%' }]} /></View>
-                    <Text style={s.progressCaption}>{completedTasks} de {tasks.length} tareas completadas</Text>
+                    <View style={[[s.progressTrack, darkMode && ds.progressTrack], darkMode && ds.progressTrack]}><View style={[[s.progressFill, darkMode && ds.progressFill], { width: progress + '%' }]} /></View>
+                    <Text style={[[s.progressCaption, darkMode && ds.progressCaption], darkMode && ds.progressCaption]}>{completedTasks} de {tasks.length} tareas completadas</Text>
                   </LinearGradient>
-                  <View style={s.statsRow}>
-                    <TouchableOpacity style={s.statCard} onPress={() => setScreen('tasks')}>
-                      <View style={[s.statIcon, { backgroundColor: '#E7F3EA' }]}><Text style={s.statGlyph}>✓</Text></View>
-                      <Text style={s.statNumber}>{tasks.length - completedTasks}</Text>
-                      <Text style={s.statLabel}>Pendientes</Text>
+                  <View style={[[s.statsRow, darkMode && ds.statsRow], darkMode && ds.statsRow]}>
+                    <TouchableOpacity style={[[s.statCard, darkMode && ds.statCard], darkMode && ds.statCard]} onPress={() => setScreen('tasks')}>
+                      <View style={[[s.statIcon, darkMode && ds.statIcon], { backgroundColor: '#E7F3EA' }]}><Text style={[[s.statGlyph, darkMode && ds.statGlyph], darkMode && ds.statGlyph]}>✓</Text></View>
+                      <Text style={[[s.statNumber, darkMode && ds.statNumber], darkMode && ds.statNumber]}>{tasks.length - completedTasks}</Text>
+                      <Text style={[[s.statLabel, darkMode && ds.statLabel], darkMode && ds.statLabel]}>Pendientes</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={s.statCard} onPress={() => setScreen('shopping')}>
-                      <View style={[s.statIcon, { backgroundColor: '#FFF1DA' }]}><Text style={[s.statGlyph, { color: '#B77920' }]}>▤</Text></View>
-                      <Text style={s.statNumber}>{items.filter((item) => !item.completed).length}</Text>
-                      <Text style={s.statLabel}>Por comprar</Text>
+                    <TouchableOpacity style={[[s.statCard, darkMode && ds.statCard], darkMode && ds.statCard]} onPress={() => setScreen('shopping')}>
+                      <View style={[[s.statIcon, darkMode && ds.statIcon], { backgroundColor: '#FFF1DA' }]}><Text style={[[s.statGlyph, darkMode && ds.statGlyph], { color: '#B77920' }]}>▤</Text></View>
+                      <Text style={[[s.statNumber, darkMode && ds.statNumber], darkMode && ds.statNumber]}>{items.filter((item) => !item.completed).length}</Text>
+                      <Text style={[[s.statLabel, darkMode && ds.statLabel], darkMode && ds.statLabel]}>Por comprar</Text>
                     </TouchableOpacity>
                   </View>
-                  <View style={s.sectionHeader}>
-                    <View><Text style={s.sectionTitle}>Lo que sigue</Text><Text style={s.sectionHint}>Las tareas más recientes</Text></View>
-                    <TouchableOpacity onPress={() => setScreen('tasks')}><Text style={s.seeAll}>Ver todas  →</Text></TouchableOpacity>
+                  <View style={[[s.sectionHeader, darkMode && ds.sectionHeader], darkMode && ds.sectionHeader]}>
+                    <View><Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>Lo que sigue</Text><Text style={[[s.sectionHint, darkMode && ds.sectionHint], darkMode && ds.sectionHint]}>Las tareas más recientes</Text></View>
+                    <TouchableOpacity onPress={() => setScreen('tasks')}><Text style={[[s.seeAll, darkMode && ds.seeAll], darkMode && ds.seeAll]}>Ver todas  →</Text></TouchableOpacity>
                   </View>
                   {tasks.length === 0 ? (
-                    <View style={s.emptyCard}><Text style={s.emptyIcon}>✦</Text><Text style={s.emptyTitle}>Todo empieza con una tarea</Text><Text style={s.emptyText}>Agrega la primera y organicen el día en familia.</Text><TouchableOpacity style={s.inlineAction} onPress={() => setScreen('tasks')}><Text style={s.inlineActionText}>Crear primera tarea  →</Text></TouchableOpacity></View>
+                    <View style={[[s.emptyCard, darkMode && ds.emptyCard], darkMode && ds.emptyCard]}><Text style={[[s.emptyIcon, darkMode && ds.emptyIcon], darkMode && ds.emptyIcon]}>✦</Text><Text style={[[s.emptyTitle, darkMode && ds.emptyTitle], darkMode && ds.emptyTitle]}>Todo empieza con una tarea</Text><Text style={[[s.emptyText, darkMode && ds.emptyText], darkMode && ds.emptyText]}>Agrega la primera y organicen el día en familia.</Text><TouchableOpacity style={[[s.inlineAction, darkMode && ds.inlineAction], darkMode && ds.inlineAction]} onPress={() => setScreen('tasks')}><Text style={[[s.inlineActionText, darkMode && ds.inlineActionText], darkMode && ds.inlineActionText]}>Crear primera tarea  →</Text></TouchableOpacity></View>
                   ) : tasks.slice(0, 3).map((task) => (
-                    <TouchableOpacity key={task.id} style={s.taskCard} onPress={() => toggleTask(task)}>
-                      <View style={[s.taskCheck, task.completed && s.taskCheckDone]}><Text style={s.taskCheckText}>{task.completed ? '✓' : ''}</Text></View>
-                      <View style={s.taskCopy}><Text style={[s.taskName, task.completed && s.taskNameDone]}>{task.title}</Text><Text style={s.taskMeta}>{task.completed ? 'Completada' : 'Pendiente'}</Text></View>
-                      <Text style={s.taskArrow}>›</Text>
+                    <TouchableOpacity key={task.id} style={[[s.taskCard, darkMode && ds.taskCard], darkMode && ds.taskCard]} onPress={() => toggleTask(task)}>
+                      <View style={[[s.taskCheck, darkMode && ds.taskCheck], task.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[[s.taskCheckText, darkMode && ds.taskCheckText], darkMode && ds.taskCheckText]}>{task.completed ? '✓' : ''}</Text></View>
+                      <View style={[[s.taskCopy, darkMode && ds.taskCopy], darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], task.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{task.title}</Text><Text style={[[s.taskMeta, darkMode && ds.taskMeta], darkMode && ds.taskMeta]}>{task.completed ? 'Completada' : 'Pendiente'}</Text></View>
+                      <Text style={[[s.taskArrow, darkMode && ds.taskArrow], darkMode && ds.taskArrow]}>›</Text>
                     </TouchableOpacity>
                   ))}
-                  <TouchableOpacity style={s.botEntryCard} onPress={() => setScreen('hogarbot')}>
-                    <View style={s.botEntryIcon}><Text style={s.botEntryGlyph}>✦</Text></View>
-                    <View style={s.taskCopy}><Text style={s.botEntryTitle}>Organiza con HogarBot</Text><Text style={s.taskMeta}>Recibe sugerencias para repartir las tareas.</Text></View>
-                    <Text style={s.taskArrow}>›</Text>
+                  <TouchableOpacity style={[[s.botEntryCard, darkMode && ds.botEntryCard], darkMode && ds.botEntryCard]} onPress={() => setScreen('hogarbot')}>
+                    <View style={[[s.botEntryIcon, darkMode && ds.botEntryIcon], darkMode && ds.botEntryIcon]}><Text style={[[s.botEntryGlyph, darkMode && ds.botEntryGlyph], darkMode && ds.botEntryGlyph]}>✦</Text></View>
+                    <View style={[[s.taskCopy, darkMode && ds.taskCopy], darkMode && ds.taskCopy]}><Text style={[[s.botEntryTitle, darkMode && ds.botEntryTitle], darkMode && ds.botEntryTitle]}>Organiza con HogarBot</Text><Text style={[[s.taskMeta, darkMode && ds.taskMeta], darkMode && ds.taskMeta]}>Recibe sugerencias para repartir las tareas.</Text></View>
+                    <Text style={[[s.taskArrow, darkMode && ds.taskArrow], darkMode && ds.taskArrow]}>›</Text>
                   </TouchableOpacity>
-                  <View style={s.inviteStrip}>
-                    <View style={s.inviteCopy}><Text style={s.inviteTitle}>¿Falta alguien en el equipo?</Text><Text style={s.inviteSubtitle}>Comparte el código familiar.</Text></View>
-                    <TouchableOpacity style={s.inviteButton} onPress={() => setScreen('profile')}><Text style={s.inviteButtonText}>Ver código</Text></TouchableOpacity>
+                  <View style={[[s.inviteStrip, darkMode && ds.inviteStrip], darkMode && ds.inviteStrip]}>
+                    <View style={[[s.inviteCopy, darkMode && ds.inviteCopy], darkMode && ds.inviteCopy]}><Text style={[[s.inviteTitle, darkMode && ds.inviteTitle], darkMode && ds.inviteTitle]}>¿Falta alguien en el equipo?</Text><Text style={[[s.inviteSubtitle, darkMode && ds.inviteSubtitle], darkMode && ds.inviteSubtitle]}>Comparte el código familiar.</Text></View>
+                    <TouchableOpacity style={[[s.inviteButton, darkMode && ds.inviteButton], darkMode && ds.inviteButton]} onPress={() => setScreen('profile')}><Text style={[[s.inviteButtonText, darkMode && ds.inviteButtonText], darkMode && ds.inviteButtonText]}>Ver código</Text></TouchableOpacity>
                   </View>
                 </>
               )}
 
               {screen === 'tasks' && (
                 <>
-                  <LinearGradient colors={['#8B78E6', '#B7A7F4', '#E2D9FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sectionBanner}><Text style={s.heroKicker}>ORGANIZACIÓN DEL HOGAR</Text><Text style={s.heroTitle}>Tareas ✓</Text><Text style={s.bannerSubtitle}>Cada pequeña ayuda cuenta.</Text></LinearGradient>
-                  <View style={s.addCard}><Text style={s.sectionTitle}>Nueva tarea</Text><TextInput style={s.input} placeholder="Ej. Lavar los platos" placeholderTextColor="#89948D" value={taskTitle} onChangeText={setTaskTitle} /><TouchableOpacity style={s.primaryButton} onPress={addTask} disabled={busy}><Text style={s.primaryButtonText}>＋ Añadir tarea</Text></TouchableOpacity></View>
-                  <TouchableOpacity style={s.botEntryCard} onPress={() => setScreen('hogarbot')}>
-                    <View style={s.botEntryIcon}><Text style={s.botEntryGlyph}>✦</Text></View>
-                    <View style={s.taskCopy}><Text style={s.botEntryTitle}>Pedir ayuda a HogarBot</Text><Text style={s.taskMeta}>Revisar y distribuir tareas pendientes.</Text></View>
-                    <Text style={s.taskArrow}>›</Text>
+                  <LinearGradient colors={['#8B78E6', '#B7A7F4', '#E2D9FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[[s.sectionBanner, darkMode && ds.sectionBanner], darkMode && ds.sectionBanner]}><Text style={[[s.heroKicker, darkMode && ds.heroKicker], darkMode && ds.heroKicker]}>ORGANIZACIÓN DEL HOGAR</Text><Text style={[[s.heroTitle, darkMode && ds.heroTitle], darkMode && ds.heroTitle]}>Tareas ✓</Text><Text style={[[s.bannerSubtitle, darkMode && ds.bannerSubtitle], darkMode && ds.bannerSubtitle]}>Cada pequeña ayuda cuenta.</Text></LinearGradient>
+                  <View style={[[s.addCard, darkMode && ds.addCard], darkMode && ds.addCard]}><Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>Nueva tarea</Text><TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Ej. Lavar los platos" placeholderTextColor="#89948D" value={taskTitle} onChangeText={setTaskTitle} /><TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} onPress={addTask} disabled={busy}><Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>＋ Añadir tarea</Text></TouchableOpacity></View>
+                  <TouchableOpacity style={[[s.botEntryCard, darkMode && ds.botEntryCard], darkMode && ds.botEntryCard]} onPress={() => setScreen('hogarbot')}>
+                    <View style={[[s.botEntryIcon, darkMode && ds.botEntryIcon], darkMode && ds.botEntryIcon]}><Text style={[[s.botEntryGlyph, darkMode && ds.botEntryGlyph], darkMode && ds.botEntryGlyph]}>✦</Text></View>
+                    <View style={[[s.taskCopy, darkMode && ds.taskCopy], darkMode && ds.taskCopy]}><Text style={[[s.botEntryTitle, darkMode && ds.botEntryTitle], darkMode && ds.botEntryTitle]}>Pedir ayuda a HogarBot</Text><Text style={[[s.taskMeta, darkMode && ds.taskMeta], darkMode && ds.taskMeta]}>Revisar y distribuir tareas pendientes.</Text></View>
+                    <Text style={[[s.taskArrow, darkMode && ds.taskArrow], darkMode && ds.taskArrow]}>›</Text>
                   </TouchableOpacity>
-                  <View style={s.sectionHeader}><View><Text style={s.sectionTitle}>Todas las tareas</Text><Text style={s.sectionHint}>{completedTasks} completadas · {tasks.length - completedTasks} pendientes</Text></View></View>
-                  {tasks.length === 0 ? <View style={s.emptyCard}><Text style={s.emptyIcon}>✓</Text><Text style={s.emptyTitle}>Todavía no hay tareas</Text><Text style={s.emptyText}>Añade una arriba para empezar.</Text></View> : tasks.map((task) => <TouchableOpacity key={task.id} style={s.taskCard} onPress={() => toggleTask(task)}><View style={[s.taskCheck, task.completed && s.taskCheckDone]}><Text style={s.taskCheckText}>{task.completed ? '✓' : ''}</Text></View><View style={s.taskCopy}><Text style={[s.taskName, task.completed && s.taskNameDone]}>{task.title}</Text><Text style={s.taskMeta}>{task.completed ? 'Completada' : 'Toca para marcar como hecha'}</Text></View><Text style={s.taskArrow}>›</Text></TouchableOpacity>)}
+                  <View style={[[s.sectionHeader, darkMode && ds.sectionHeader], darkMode && ds.sectionHeader]}><View><Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>Todas las tareas</Text><Text style={[[s.sectionHint, darkMode && ds.sectionHint], darkMode && ds.sectionHint]}>{completedTasks} completadas · {tasks.length - completedTasks} pendientes</Text></View></View>
+                  {tasks.length === 0 ? <View style={[[s.emptyCard, darkMode && ds.emptyCard], darkMode && ds.emptyCard]}><Text style={[[s.emptyIcon, darkMode && ds.emptyIcon], darkMode && ds.emptyIcon]}>✓</Text><Text style={[[s.emptyTitle, darkMode && ds.emptyTitle], darkMode && ds.emptyTitle]}>Todavía no hay tareas</Text><Text style={[[s.emptyText, darkMode && ds.emptyText], darkMode && ds.emptyText]}>Añade una arriba para empezar.</Text></View> : tasks.map((task) => <TouchableOpacity key={task.id} style={[[s.taskCard, darkMode && ds.taskCard], darkMode && ds.taskCard]} onPress={() => toggleTask(task)}><View style={[[s.taskCheck, darkMode && ds.taskCheck], task.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[[s.taskCheckText, darkMode && ds.taskCheckText], darkMode && ds.taskCheckText]}>{task.completed ? '✓' : ''}</Text></View><View style={[[s.taskCopy, darkMode && ds.taskCopy], darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], task.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{task.title}</Text><Text style={[[s.taskMeta, darkMode && ds.taskMeta], darkMode && ds.taskMeta]}>{task.completed ? 'Completada' : 'Toca para marcar como hecha'}</Text></View><Text style={[[s.taskArrow, darkMode && ds.taskArrow], darkMode && ds.taskArrow]}>›</Text></TouchableOpacity>)}
                 </>
               )}
 
               {screen === 'hogarbot' && (
                 <>
-                  <View style={s.welcomeBlock}>
-                    <Text style={s.dateEyebrow}>ASISTENTE DE TAREAS · HOGARBOT 2.0</Text>
-                    <Text style={s.pageTitle}>HogarBot 🤖</Text>
-                    <Text style={s.pageSubtitle}>Propuestas orientativas para repartir tareas de forma más equilibrada.</Text>
+                  <View style={[[s.welcomeBlock, darkMode && ds.welcomeBlock], darkMode && ds.welcomeBlock]}>
+                    <Text style={[[s.dateEyebrow, darkMode && ds.dateEyebrow], darkMode && ds.dateEyebrow]}>ASISTENTE DE TAREAS · HOGARBOT 2.0</Text>
+                    <Text style={[[s.pageTitle, darkMode && ds.pageTitle], darkMode && ds.pageTitle]}>HogarBot 🤖</Text>
+                    <Text style={[[s.pageSubtitle, darkMode && ds.pageSubtitle], darkMode && ds.pageSubtitle]}>Propuestas orientativas para repartir tareas de forma más equilibrada.</Text>
                   </View>
-                  <LinearGradient colors={['#6544B8', '#9474E8', '#C9B8FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.botHeroCard}>
-                    <Text style={s.botHeroTitle}>Tu equipo, mejor organizado</Text>
-                    <Text style={s.botHeroText}>HogarBot combina equilibrio (50 %), rotación histórica (30 %) y disponibilidad/preferencias (20 %). Las propuestas son orientativas y solo se aplican cuando alguien acepta.</Text>
+                  <LinearGradient colors={['#6544B8', '#9474E8', '#C9B8FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[[s.botHeroCard, darkMode && ds.botHeroCard], darkMode && ds.botHeroCard]}>
+                    <Text style={[[s.botHeroTitle, darkMode && ds.botHeroTitle], darkMode && ds.botHeroTitle]}>Tu equipo, mejor organizado</Text>
+                    <Text style={[[s.botHeroText, darkMode && ds.botHeroText], darkMode && ds.botHeroText]}>HogarBot combina equilibrio (50 %), rotación histórica (30 %) y disponibilidad/preferencias (20 %). Las propuestas son orientativas y solo se aplican cuando alguien acepta.</Text>
                   </LinearGradient>
-                  <View style={s.settingsCard}>
-                    <Text style={s.settingsTitle}>Mis preferencias</Text>
-                    <Text style={s.sectionHint}>Días disponibles: 0=domingo, 1=lunes ... 6=sábado.</Text>
-                    <TextInput style={s.input} value={availableDaysInput} onChangeText={setAvailableDaysInput} placeholder="0,1,2,3,4,5,6" placeholderTextColor="#89948D" />
-                    <Text style={s.settingsLabel}>Tareas que prefiero (palabras separadas por coma)</Text>
-                    <TextInput style={s.input} value={preferredKeywordsInput} onChangeText={setPreferredKeywordsInput} placeholder="cocina, ordenar, plantas" placeholderTextColor="#89948D" />
-                    <Text style={s.settingsLabel}>Tareas que prefiero evitar</Text>
-                    <TextInput style={s.input} value={avoidedKeywordsInput} onChangeText={setAvoidedKeywordsInput} placeholder="baño, ventanas..." placeholderTextColor="#89948D" />
-                    <Text style={s.settingsLabel}>Máximo de tareas por semana</Text>
-                    <TextInput style={s.input} value={maxTasksPerWeekInput} onChangeText={setMaxTasksPerWeekInput} keyboardType="number-pad" placeholder="7" placeholderTextColor="#89948D" />
-                    <TouchableOpacity style={s.primaryButton} onPress={saveBotPreferences} disabled={busy}><Text style={s.primaryButtonText}>Guardar mis preferencias</Text></TouchableOpacity>
+                  <View style={[[s.settingsCard, darkMode && ds.settingsCard], darkMode && ds.settingsCard]}>
+                    <Text style={[[s.settingsTitle, darkMode && ds.settingsTitle], darkMode && ds.settingsTitle]}>Mis preferencias</Text>
+                    <Text style={[[s.sectionHint, darkMode && ds.sectionHint], darkMode && ds.sectionHint]}>Días disponibles: 0=domingo, 1=lunes ... 6=sábado.</Text>
+                    <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} value={availableDaysInput} onChangeText={setAvailableDaysInput} placeholder="0,1,2,3,4,5,6" placeholderTextColor="#89948D" />
+                    <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>Tareas que prefiero (palabras separadas por coma)</Text>
+                    <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} value={preferredKeywordsInput} onChangeText={setPreferredKeywordsInput} placeholder="cocina, ordenar, plantas" placeholderTextColor="#89948D" />
+                    <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>Tareas que prefiero evitar</Text>
+                    <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} value={avoidedKeywordsInput} onChangeText={setAvoidedKeywordsInput} placeholder="baño, ventanas..." placeholderTextColor="#89948D" />
+                    <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>Máximo de tareas por semana</Text>
+                    <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} value={maxTasksPerWeekInput} onChangeText={setMaxTasksPerWeekInput} keyboardType="number-pad" placeholder="7" placeholderTextColor="#89948D" />
+                    <TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} onPress={saveBotPreferences} disabled={busy}><Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>Guardar mis preferencias</Text></TouchableOpacity>
                   </View>
-                  {isHouseholdAdmin && <View style={s.settingsCard}>
-                    <Text style={s.settingsTitle}>Configuración del administrador</Text>
-                    <Text style={s.sectionHint}>Pesos del algoritmo: equilibrio 50 % · rotación 30 % · disponibilidad 20 %.</Text>
-                    <Text style={s.settingsLabel}>Máximo de tareas por día</Text>
-                    <TextInput style={s.input} value={maxTasksPerDayInput} onChangeText={setMaxTasksPerDayInput} keyboardType="number-pad" placeholder="3" placeholderTextColor="#89948D" />
-                    <Text style={s.settingsLabel}>Días que se revisan para la rotación</Text>
-                    <TextInput style={s.input} value={fairnessWindowInput} onChangeText={setFairnessWindowInput} keyboardType="number-pad" placeholder="14" placeholderTextColor="#89948D" />
-                    <TouchableOpacity style={s.primaryButton} onPress={saveBotSettings} disabled={busy}><Text style={s.primaryButtonText}>Guardar configuración general</Text></TouchableOpacity>
+                  {isHouseholdAdmin && <View style={[[s.settingsCard, darkMode && ds.settingsCard], darkMode && ds.settingsCard]}>
+                    <Text style={[[s.settingsTitle, darkMode && ds.settingsTitle], darkMode && ds.settingsTitle]}>Configuración del administrador</Text>
+                    <Text style={[[s.sectionHint, darkMode && ds.sectionHint], darkMode && ds.sectionHint]}>Pesos del algoritmo: equilibrio 50 % · rotación 30 % · disponibilidad 20 %.</Text>
+                    <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>Máximo de tareas por día</Text>
+                    <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} value={maxTasksPerDayInput} onChangeText={setMaxTasksPerDayInput} keyboardType="number-pad" placeholder="3" placeholderTextColor="#89948D" />
+                    <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>Días que se revisan para la rotación</Text>
+                    <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} value={fairnessWindowInput} onChangeText={setFairnessWindowInput} keyboardType="number-pad" placeholder="14" placeholderTextColor="#89948D" />
+                    <TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} onPress={saveBotSettings} disabled={busy}><Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>Guardar configuración general</Text></TouchableOpacity>
                   </View>}
-                  <View style={s.sectionHeader}><View><Text style={s.sectionTitle}>Propuestas de asignación</Text><Text style={s.sectionHint}>{suggestions.length} tareas pendientes sin asignar · {members.length} integrantes</Text></View></View>
+                  <View style={[[s.sectionHeader, darkMode && ds.sectionHeader], darkMode && ds.sectionHeader]}><View><Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>Propuestas de asignación</Text><Text style={[[s.sectionHint, darkMode && ds.sectionHint], darkMode && ds.sectionHint]}>{suggestions.length} tareas pendientes sin asignar · {members.length} integrantes</Text></View></View>
                   {members.length === 0 ? (
-                    <View style={s.emptyCard}><Text style={s.emptyTitle}>No encontramos integrantes</Text><Text style={s.emptyText}>Revisa que los miembros del hogar tengan su perfil creado.</Text></View>
+                    <View style={[[s.emptyCard, darkMode && ds.emptyCard], darkMode && ds.emptyCard]}><Text style={[[s.emptyTitle, darkMode && ds.emptyTitle], darkMode && ds.emptyTitle]}>No encontramos integrantes</Text><Text style={[[s.emptyText, darkMode && ds.emptyText], darkMode && ds.emptyText]}>Revisa que los miembros del hogar tengan su perfil creado.</Text></View>
                   ) : suggestions.length === 0 ? (
-                    <View style={s.emptyCard}><Text style={s.emptyIcon}>✓</Text><Text style={s.emptyTitle}>No hay propuestas por ahora</Text><Text style={s.emptyText}>Agrega tareas sin asignar para que HogarBot pueda sugerir una distribución.</Text></View>
+                    <View style={[[s.emptyCard, darkMode && ds.emptyCard], darkMode && ds.emptyCard]}><Text style={[[s.emptyIcon, darkMode && ds.emptyIcon], darkMode && ds.emptyIcon]}>✓</Text><Text style={[[s.emptyTitle, darkMode && ds.emptyTitle], darkMode && ds.emptyTitle]}>No hay propuestas por ahora</Text><Text style={[[s.emptyText, darkMode && ds.emptyText], darkMode && ds.emptyText]}>Agrega tareas sin asignar para que HogarBot pueda sugerir una distribución.</Text></View>
                   ) : suggestions.map((suggestion) => (
-                    <View key={suggestion.task.id} style={s.botSuggestionCard}>
-                      <Text style={s.botTaskTitle}>{suggestion.task.title}</Text>
-                      <Text style={s.botSuggestionText}>Sugerencia: {suggestion.member.display_name}</Text>
-                      <Text style={s.sectionHint}>{suggestion.reason} Puntuación orientativa: {suggestion.score}/100.</Text>
-                      <TouchableOpacity style={s.primaryButton} disabled={busy} onPress={() => run(async () => {
+                    <View key={suggestion.task.id} style={[[s.botSuggestionCard, darkMode && ds.botSuggestionCard], darkMode && ds.botSuggestionCard]}>
+                      <Text style={[[s.botTaskTitle, darkMode && ds.botTaskTitle], darkMode && ds.botTaskTitle]}>{suggestion.task.title}</Text>
+                      <Text style={[[s.botSuggestionText, darkMode && ds.botSuggestionText], darkMode && ds.botSuggestionText]}>Sugerencia: {suggestion.member.display_name}</Text>
+                      <Text style={[[s.sectionHint, darkMode && ds.sectionHint], darkMode && ds.sectionHint]}>{suggestion.reason} Puntuación orientativa: {suggestion.score}/100.</Text>
+                      <TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} disabled={busy} onPress={() => run(async () => {
                         if (!household) return;
                         const { error } = await supabase.from('tasks').update({ assigned_to: suggestion.member.user_id }).eq('id', suggestion.task.id).eq('household_id', household.id).eq('completed', false).is('assigned_to', null);
                         if (error) throw error;
                         await loadLists(household.id);
-                      })}><Text style={s.primaryButtonText}>Aceptar asignación</Text></TouchableOpacity>
+                      })}><Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>Aceptar asignación</Text></TouchableOpacity>
                     </View>
                   ))}
-                  <View style={s.botNoteCard}><Text style={s.botNoteTitle}>Así funciona HogarBot 2.0</Text><Text style={s.botNoteText}>Las preferencias se guardan por integrante; el administrador controla los límites generales. El historial empieza a contar desde esta actualización. HogarBot propone tareas pendientes sin responsable y nunca asigna nada sin confirmación.</Text></View>
+                  <View style={[[s.botNoteCard, darkMode && ds.botNoteCard], darkMode && ds.botNoteCard]}><Text style={[[s.botNoteTitle, darkMode && ds.botNoteTitle], darkMode && ds.botNoteTitle]}>Así funciona HogarBot 2.0</Text><Text style={[[s.botNoteText, darkMode && ds.botNoteText], darkMode && ds.botNoteText]}>Las preferencias se guardan por integrante; el administrador controla los límites generales. El historial empieza a contar desde esta actualización. HogarBot propone tareas pendientes sin responsable y nunca asigna nada sin confirmación.</Text></View>
                 </>
               )}
 
               {screen === 'shopping' && (
                 <>
-                  <LinearGradient colors={['#168BA5', '#45C6D1', '#B5F0E8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sectionBanner}><Text style={s.heroKicker}>LISTA COMPARTIDA</Text><Text style={s.heroTitle}>Compras ▤</Text><Text style={s.bannerSubtitle}>Que no se quede nada por fuera.</Text></LinearGradient>
-                  <View style={s.addCard}><Text style={s.sectionTitle}>Agregar producto</Text><TextInput style={s.input} placeholder="Ej. Leche, arroz, huevos..." placeholderTextColor="#89948D" value={itemName} onChangeText={setItemName} /><TouchableOpacity style={s.primaryButton} onPress={addItem} disabled={busy}><Text style={s.primaryButtonText}>＋ Añadir a la lista</Text></TouchableOpacity></View>
-                  <View style={s.sectionHeader}><View><Text style={s.sectionTitle}>Lista del hogar</Text><Text style={s.sectionHint}>{items.filter((item) => !item.completed).length} por comprar · {items.filter((item) => item.completed).length} listos</Text></View></View>
-                  {items.length === 0 ? <View style={s.emptyCard}><Text style={s.emptyIcon}>▤</Text><Text style={s.emptyTitle}>Tu lista está vacía</Text><Text style={s.emptyText}>Agrega lo que necesitan comprar.</Text></View> : items.map((item) => <TouchableOpacity key={item.id} style={s.taskCard} onPress={() => toggleItem(item)}><View style={[s.taskCheck, item.completed && s.taskCheckDone]}><Text style={s.taskCheckText}>{item.completed ? '✓' : ''}</Text></View><View style={s.taskCopy}><Text style={[s.taskName, item.completed && s.taskNameDone]}>{item.name}</Text><Text style={s.taskMeta}>{item.completed ? 'Ya está en casa' : 'Pendiente de comprar'}</Text></View><Text style={s.taskArrow}>›</Text></TouchableOpacity>)}
+                  <LinearGradient colors={['#168BA5', '#45C6D1', '#B5F0E8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[[s.sectionBanner, darkMode && ds.sectionBanner], darkMode && ds.sectionBanner]}><Text style={[[s.heroKicker, darkMode && ds.heroKicker], darkMode && ds.heroKicker]}>LISTA COMPARTIDA</Text><Text style={[[s.heroTitle, darkMode && ds.heroTitle], darkMode && ds.heroTitle]}>Compras ▤</Text><Text style={[[s.bannerSubtitle, darkMode && ds.bannerSubtitle], darkMode && ds.bannerSubtitle]}>Que no se quede nada por fuera.</Text></LinearGradient>
+                  <View style={[[s.addCard, darkMode && ds.addCard], darkMode && ds.addCard]}><Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>Agregar producto</Text><TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder="Ej. Leche, arroz, huevos..." placeholderTextColor="#89948D" value={itemName} onChangeText={setItemName} /><TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} onPress={addItem} disabled={busy}><Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>＋ Añadir a la lista</Text></TouchableOpacity></View>
+                  <View style={[[s.sectionHeader, darkMode && ds.sectionHeader], darkMode && ds.sectionHeader]}><View><Text style={[[s.sectionTitle, darkMode && ds.sectionTitle], darkMode && ds.sectionTitle]}>Lista del hogar</Text><Text style={[[s.sectionHint, darkMode && ds.sectionHint], darkMode && ds.sectionHint]}>{items.filter((item) => !item.completed).length} por comprar · {items.filter((item) => item.completed).length} listos</Text></View></View>
+                  {items.length === 0 ? <View style={[[s.emptyCard, darkMode && ds.emptyCard], darkMode && ds.emptyCard]}><Text style={[[s.emptyIcon, darkMode && ds.emptyIcon], darkMode && ds.emptyIcon]}>▤</Text><Text style={[[s.emptyTitle, darkMode && ds.emptyTitle], darkMode && ds.emptyTitle]}>Tu lista está vacía</Text><Text style={[[s.emptyText, darkMode && ds.emptyText], darkMode && ds.emptyText]}>Agrega lo que necesitan comprar.</Text></View> : items.map((item) => <TouchableOpacity key={item.id} style={[[s.taskCard, darkMode && ds.taskCard], darkMode && ds.taskCard]} onPress={() => toggleItem(item)}><View style={[[s.taskCheck, darkMode && ds.taskCheck], item.completed && [s.taskCheckDone, darkMode && ds.taskCheckDone]]}><Text style={[[s.taskCheckText, darkMode && ds.taskCheckText], darkMode && ds.taskCheckText]}>{item.completed ? '✓' : ''}</Text></View><View style={[[s.taskCopy, darkMode && ds.taskCopy], darkMode && ds.taskCopy]}><Text style={[[s.taskName, darkMode && ds.taskName], item.completed && [s.taskNameDone, darkMode && ds.taskNameDone]]}>{item.name}</Text><Text style={[[s.taskMeta, darkMode && ds.taskMeta], darkMode && ds.taskMeta]}>{item.completed ? 'Ya está en casa' : 'Pendiente de comprar'}</Text></View><Text style={[[s.taskArrow, darkMode && ds.taskArrow], darkMode && ds.taskArrow]}>›</Text></TouchableOpacity>)}
                 </>
               )}
 
-              {screen === 'profile' && (
-                <>
-                  <View style={s.welcomeBlock}><Text style={s.dateEyebrow}>{t('TU CUENTA Y TU FAMILIA', 'YOUR ACCOUNT AND FAMILY')}</Text><Text style={s.pageTitle}>{t('Perfil', 'Profile')}</Text><Text style={s.pageSubtitle}>{t('Todo lo importante de tu hogar.', 'Everything important about your home.')}</Text></View>
-                  <View style={s.profileCard}><View style={s.profileAvatar}><Text style={s.profileAvatarText}>{(displayName || sessionEmail || 'H').charAt(0).toUpperCase()}</Text></View><Text style={s.profileName}>{displayName.trim() || 'Integrante del hogar'}</Text><Text style={s.profileEmail}>{sessionEmail}</Text></View>
-                  <LinearGradient colors={['#087E83', '#32B6A4', '#A5E7D4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.codeProfileCard}><Text style={s.heroKicker}>CÓDIGO PARA INVITAR</Text><Text style={s.codeProfile}>{household.invite_code}</Text><Text style={s.bannerSubtitle}>Compártelo con las personas que quieras sumar a {household.name}.</Text></LinearGradient>
-                  <View style={s.profileInfo}><Text style={s.profileInfoLabel}>{t('MI HOGAR', 'MY HOUSEHOLD')}</Text><Text style={s.profileInfoValue}>{household.name}</Text></View>
-                  <View style={s.settingsCard}>
-                    <Text style={s.settingsTitle}>{t('⚙️ Configuración', '⚙️ Settings')}</Text>
-                    {Platform.OS !== 'web' && <>
-                      <Text style={s.settingsLabel}>{t('Inicio de sesión biométrico', 'Biometric sign-in')}</Text>
-                      {biometricEnabled ? <Text style={s.sectionHint}>{t('Activado en este dispositivo.', 'Enabled on this device.')}</Text> : <><Text style={s.sectionHint}>{t('Usa la huella o el rostro de Android para iniciar sesión sin escribir tu contraseña.', 'Use Android fingerprint or face recognition to sign in without typing your password.')}</Text><TextInput style={s.input} placeholder={t('Contraseña actual para activar', 'Current password to enable')} placeholderTextColor="#89948D" secureTextEntry value={biometricPassword} onChangeText={setBiometricPassword} /></>}
-                      <TouchableOpacity style={biometricEnabled ? s.leaveHouseholdButton : s.outlineButton} onPress={configureBiometrics} disabled={busy}><Text style={biometricEnabled ? s.leaveHouseholdText : s.outlineButtonText}>{biometricEnabled ? t('Desactivar biometría', 'Disable biometrics') : t('Activar huella o rostro', 'Enable fingerprint or face')}</Text></TouchableOpacity>
-                    </>}
-
-                    <Text style={[s.settingsLabel, { marginTop: 18 }]}>{t('Idioma', 'Language')}</Text>
-                    <View style={s.languageRow}>
-                      <TouchableOpacity style={[s.languageButton, language === 'es' && s.languageButtonActive]} onPress={() => changeLanguage('es')}><Text style={[s.languageButtonText, language === 'es' && s.languageButtonTextActive]}>Español</Text></TouchableOpacity>
-                      <TouchableOpacity style={[s.languageButton, language === 'en' && s.languageButtonActive]} onPress={() => changeLanguage('en')}><Text style={[s.languageButtonText, language === 'en' && s.languageButtonTextActive]}>English</Text></TouchableOpacity>
-                    </View>
-                    <Text style={s.settingsLabel}>{t('Cambiar correo electrónico', 'Change email address')}</Text>
-                    <TextInput style={s.input} placeholder={t('Nuevo correo electrónico', 'New email address')} placeholderTextColor="#89948D" autoCapitalize="none" keyboardType="email-address" value={newEmail} onChangeText={setNewEmail} />
-                    <TouchableOpacity style={s.outlineButton} onPress={changeEmail} disabled={busy}><Text style={s.outlineButtonText}>{t('Actualizar correo', 'Update email')}</Text></TouchableOpacity>
-                    <Text style={[s.settingsLabel, { marginTop: 20 }]}>{t('Cambiar contraseña', 'Change password')}</Text>
-                    <TextInput style={s.input} placeholder={t('Nueva contraseña (mínimo 8 caracteres)', 'New password (at least 8 characters)')} placeholderTextColor="#89948D" secureTextEntry value={newPassword} onChangeText={setNewPassword} />
-                    <TextInput style={s.input} placeholder={t('Confirmar nueva contraseña', 'Confirm new password')} placeholderTextColor="#89948D" secureTextEntry value={confirmPassword} onChangeText={setConfirmPassword} />
-                    <TouchableOpacity style={s.primaryButton} onPress={changePassword} disabled={busy}><Text style={s.primaryButtonText}>{t('Guardar contraseña', 'Save password')}</Text></TouchableOpacity>
-                  </View>
-                  <TouchableOpacity style={s.leaveHouseholdButton} onPress={leaveHousehold} disabled={busy}><Text style={s.leaveHouseholdText}>{t('Salir del hogar', 'Leave household')}</Text></TouchableOpacity>
-                  <TouchableOpacity style={s.logoutButton} onPress={signOut} disabled={busy}><Text style={s.logoutText}>Cerrar sesión</Text></TouchableOpacity>
-                </>
-              )}
-              <Text style={s.footer}>HECHO PARA VIVIR MEJOR EN EQUIPO</Text>
+              <Text style={[[s.footer, darkMode && ds.footer], darkMode && ds.footer]}>HECHO PARA VIVIR MEJOR EN EQUIPO</Text>
             </ScrollView>
             <BottomNav />
+
+            <Modal visible={settingsVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setSettingsVisible(false)}>
+              <Pressable style={[[s.modalBackdrop, darkMode && ds.modalBackdrop], darkMode && ds.modalBackdrop]} onPress={() => setSettingsVisible(false)}>
+                <Pressable style={[[s.settingsModal, darkMode && ds.settingsModal], darkMode && ds.settingsModal]} onPress={() => {}}>
+                  <View style={[[s.settingsModalHeader, darkMode && ds.settingsModalHeader], darkMode && ds.settingsModalHeader]}>
+                    <View><Text style={[[s.settingsModalEyebrow, darkMode && ds.settingsModalEyebrow], darkMode && ds.settingsModalEyebrow]}>{t('PERSONALIZA TU ESPACIO', 'MAKE IT YOURS')}</Text><Text style={[[s.settingsModalTitle, darkMode && ds.settingsModalTitle], darkMode && ds.settingsModalTitle]}>{t('Ajustes', 'Settings')}</Text></View>
+                    <TouchableOpacity style={[[s.settingsClose, darkMode && ds.settingsClose], darkMode && ds.settingsClose]} onPress={() => setSettingsVisible(false)} accessibilityRole="button" accessibilityLabel={t('Cerrar ajustes', 'Close settings')}><Text style={[[s.settingsCloseText, darkMode && ds.settingsCloseText], darkMode && ds.settingsCloseText]}>✕</Text></TouchableOpacity>
+                  </View>
+                  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.settingsModalContent, darkMode && ds.settingsModalContent]}>
+                    <View style={[[s.settingsGroup, darkMode && ds.settingsGroup], darkMode && ds.settingsGroup]}>
+                      <Text style={[[s.settingsGroupTitle, darkMode && ds.settingsGroupTitle], darkMode && ds.settingsGroupTitle]}>👤 {t('Cuenta', 'Account')}</Text>
+                      <View style={[[s.settingsAccountRow, darkMode && ds.settingsAccountRow], darkMode && ds.settingsAccountRow]}>
+                        <View style={[[s.settingsAccountAvatar, darkMode && ds.settingsAccountAvatar], darkMode && ds.settingsAccountAvatar]}><Text style={[[s.settingsAccountAvatarText, darkMode && ds.settingsAccountAvatarText], darkMode && ds.settingsAccountAvatarText]}>{(displayName || sessionEmail || 'H').charAt(0).toUpperCase()}</Text></View>
+                        <View style={[[s.settingsAccountCopy, darkMode && ds.settingsAccountCopy], darkMode && ds.settingsAccountCopy]}><Text style={[[s.settingsAccountName, darkMode && ds.settingsAccountName], darkMode && ds.settingsAccountName]}>{displayName.trim() || t('Integrante del hogar', 'Household member')}</Text><Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{sessionEmail}</Text></View>
+                      </View>
+                      <Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{t('Mi hogar:', 'My household:')} {household.name}</Text>
+                      <Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{t('Código de invitación:', 'Invite code:')} {household.invite_code}</Text>
+                      <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>{t('Cambiar correo electrónico', 'Change email address')}</Text>
+                      <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder={t('Nuevo correo electrónico', 'New email address')} placeholderTextColor={darkMode ? '#91A49A' : '#89948D'} autoCapitalize="none" keyboardType="email-address" value={newEmail} onChangeText={setNewEmail} />
+                      <TouchableOpacity style={[[s.outlineButton, darkMode && ds.outlineButton], darkMode && ds.outlineButton]} onPress={changeEmail} disabled={busy}><Text style={[[s.outlineButtonText, darkMode && ds.outlineButtonText], darkMode && ds.outlineButtonText]}>{t('Actualizar correo', 'Update email')}</Text></TouchableOpacity>
+                    </View>
+                    <View style={[[s.settingsGroup, darkMode && ds.settingsGroup], darkMode && ds.settingsGroup]}>
+                      <Text style={[[s.settingsGroupTitle, darkMode && ds.settingsGroupTitle], darkMode && ds.settingsGroupTitle]}>🎨 {t('Apariencia', 'Appearance')}</Text>
+                      <View style={[[s.settingsToggleRow, darkMode && ds.settingsToggleRow], darkMode && ds.settingsToggleRow]}>
+                        <View style={[[s.settingsToggleCopy, darkMode && ds.settingsToggleCopy], darkMode && ds.settingsToggleCopy]}><Text style={[[s.settingsRowTitle, darkMode && ds.settingsRowTitle], darkMode && ds.settingsRowTitle]}>{t('Modo oscuro', 'Dark mode')}</Text><Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{t('Usa una interfaz más cómoda en ambientes con poca luz.', 'Use a darker interface in low-light environments.')}</Text></View>
+                        <Switch value={darkMode} onValueChange={changeDarkMode} trackColor={{ false: '#CBD5CE', true: '#2E8B67' }} thumbColor={darkMode ? '#F7FFF9' : '#FFFFFF'} />
+                      </View>
+                    </View>
+                    <View style={[[s.settingsGroup, darkMode && ds.settingsGroup], darkMode && ds.settingsGroup]}>
+                      <Text style={[[s.settingsGroupTitle, darkMode && ds.settingsGroupTitle], darkMode && ds.settingsGroupTitle]}>🌐 {t('Idioma', 'Language')}</Text>
+                      <Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{t('Elige el idioma de la aplicación.', 'Choose the app language.')}</Text>
+                      <View style={[[s.languageRow, darkMode && ds.languageRow], darkMode && ds.languageRow]}>
+                        <TouchableOpacity style={[[s.languageButton, darkMode && ds.languageButton], language === 'es' && [s.languageButtonActive, darkMode && ds.languageButtonActive]]} onPress={() => changeLanguage('es')}><Text style={[[s.languageButtonText, darkMode && ds.languageButtonText], language === 'es' && [s.languageButtonTextActive, darkMode && ds.languageButtonTextActive]]}>Español</Text></TouchableOpacity>
+                        <TouchableOpacity style={[[s.languageButton, darkMode && ds.languageButton], language === 'en' && [s.languageButtonActive, darkMode && ds.languageButtonActive]]} onPress={() => changeLanguage('en')}><Text style={[[s.languageButtonText, darkMode && ds.languageButtonText], language === 'en' && [s.languageButtonTextActive, darkMode && ds.languageButtonTextActive]]}>English</Text></TouchableOpacity>
+                      </View>
+                    </View>
+                    <View style={[[s.settingsGroup, darkMode && ds.settingsGroup], darkMode && ds.settingsGroup]}>
+                      <Text style={[[s.settingsGroupTitle, darkMode && ds.settingsGroupTitle], darkMode && ds.settingsGroupTitle]}>🔐 {t('Privacidad y seguridad', 'Privacy & security')}</Text>
+                      {Platform.OS !== 'web' && <>
+                        <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>{t('Inicio de sesión biométrico', 'Biometric sign-in')}</Text>
+                        {biometricEnabled ? <Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{t('Activado en este dispositivo.', 'Enabled on this device.')}</Text> : <>
+                          <Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{t('Usa la huella o el rostro de Android para iniciar sesión.', 'Use your Android fingerprint or face recognition to sign in.')}</Text>
+                          <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder={t('Contraseña actual para activar', 'Current password to enable')} placeholderTextColor={darkMode ? '#91A49A' : '#89948D'} secureTextEntry value={biometricPassword} onChangeText={setBiometricPassword} />
+                        </>}
+                        <TouchableOpacity style={[[s.outlineButton, darkMode && ds.outlineButton], biometricEnabled && [s.settingsDisableButton, darkMode && ds.settingsDisableButton]]} onPress={configureBiometrics} disabled={busy}><Text style={[[s.outlineButtonText, darkMode && ds.outlineButtonText], biometricEnabled && [s.settingsDisableText, darkMode && ds.settingsDisableText]]}>{biometricEnabled ? t('Desactivar biometría', 'Disable biometrics') : t('Activar huella o rostro', 'Enable fingerprint or face')}</Text></TouchableOpacity>
+                      </>}
+                      <Text style={[[s.settingsLabel, darkMode && ds.settingsLabel], darkMode && ds.settingsLabel]}>{t('Cambiar contraseña', 'Change password')}</Text>
+                      <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder={t('Nueva contraseña (mínimo 8 caracteres)', 'New password (at least 8 characters)')} placeholderTextColor={darkMode ? '#91A49A' : '#89948D'} secureTextEntry value={newPassword} onChangeText={setNewPassword} />
+                      <TextInput style={[[s.input, darkMode && ds.input], darkMode && ds.input]} placeholder={t('Confirmar nueva contraseña', 'Confirm new password')} placeholderTextColor={darkMode ? '#91A49A' : '#89948D'} secureTextEntry value={confirmPassword} onChangeText={setConfirmPassword} />
+                      <TouchableOpacity style={[[s.primaryButton, darkMode && ds.primaryButton], darkMode && ds.primaryButton]} onPress={changePassword} disabled={busy}><Text style={[[s.primaryButtonText, darkMode && ds.primaryButtonText], darkMode && ds.primaryButtonText]}>{t('Guardar contraseña', 'Save password')}</Text></TouchableOpacity>
+                    </View>
+                    <View style={[[s.settingsGroup, darkMode && ds.settingsGroup], darkMode && ds.settingsGroup]}><Text style={[[s.settingsGroupTitle, darkMode && ds.settingsGroupTitle], darkMode && ds.settingsGroupTitle]}>ℹ️ {t('Acerca de', 'About')}</Text><Text style={[[s.settingsRowTitle, darkMode && ds.settingsRowTitle], darkMode && ds.settingsRowTitle]}>Hogar Feliz · 1.0.0</Text><Text style={[[s.settingsDescription, darkMode && ds.settingsDescription], darkMode && ds.settingsDescription]}>{t('Una casa, un equipo.', 'One home, one team.')}</Text></View>
+                    <View style={[[s.settingsActions, darkMode && ds.settingsActions], darkMode && ds.settingsActions]}>
+                      <TouchableOpacity style={[[s.leaveHouseholdButton, darkMode && ds.leaveHouseholdButton], darkMode && ds.leaveHouseholdButton]} onPress={leaveHousehold} disabled={busy}><Text style={[[s.leaveHouseholdText, darkMode && ds.leaveHouseholdText], darkMode && ds.leaveHouseholdText]}>{t('Salir del hogar', 'Leave household')}</Text></TouchableOpacity>
+                      <TouchableOpacity style={[[s.logoutButton, darkMode && ds.logoutButton], darkMode && ds.logoutButton]} onPress={signOut} disabled={busy}><Text style={[[s.logoutText, darkMode && ds.logoutText], darkMode && ds.logoutText]}>{t('Cerrar sesión', 'Sign out')}</Text></TouchableOpacity>
+                    </View>
+                  </ScrollView>
+                </Pressable>
+              </Pressable>
+            </Modal>
           </>
         )}
       </KeyboardAvoidingView>
@@ -1103,4 +1162,61 @@ const s = StyleSheet.create({
   navGlyphActive: { color: '#247A58' },
   navLabel: { color: '#9AA79D', fontSize: 9, fontWeight: '700' },
   navLabelActive: { color: '#247A58', fontWeight: '900' },
+
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(10, 20, 15, 0.62)', justifyContent: 'center', alignItems: 'center', padding: 16 },
+  settingsModal: { width: '100%', maxWidth: 560, maxHeight: '88%', backgroundColor: '#F7FAF7', borderRadius: 26, padding: 19, borderWidth: 1, borderColor: '#E2EAE2', shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 14 },
+  settingsModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: '#E3EBE3' },
+  settingsModalEyebrow: { color: '#789184', fontSize: 9, fontWeight: '900', letterSpacing: 1.4, marginBottom: 5 },
+  settingsModalTitle: { color: '#18372B', fontSize: 26, fontWeight: '900', letterSpacing: -0.7 },
+  settingsClose: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#EAF1EA', alignItems: 'center', justifyContent: 'center' },
+  settingsCloseText: { color: '#466252', fontSize: 17, fontWeight: '800' },
+  settingsModalContent: { paddingBottom: 8, gap: 12 },
+  settingsGroup: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 15, borderWidth: 1, borderColor: '#E6EDE6' },
+  settingsGroupTitle: { color: '#18372B', fontSize: 14, fontWeight: '900', marginBottom: 13 },
+  settingsAccountRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  settingsAccountAvatar: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#DDECE0', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
+  settingsAccountAvatarText: { color: '#247A58', fontSize: 17, fontWeight: '900' },
+  settingsAccountCopy: { flex: 1 },
+  settingsAccountName: { color: '#18372B', fontSize: 14, fontWeight: '900' },
+  settingsDescription: { color: '#829087', fontSize: 11, lineHeight: 17, marginTop: 3 },
+  settingsToggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
+  settingsToggleCopy: { flex: 1 },
+  settingsRowTitle: { color: '#254333', fontSize: 13, fontWeight: '800' },
+  settingsActions: { paddingBottom: 8 },
+  settingsDisableButton: { borderColor: '#E5CFCB', backgroundColor: '#FFF9F8' },
+  settingsDisableText: { color: '#B65D50' },
+
+});
+
+const ds = StyleSheet.create({
+  safe:{backgroundColor:'#101A16'}, authPage:{backgroundColor:'#101A16'}, authCard:{backgroundColor:'#1A2921',borderColor:'#304238'},
+  brand:{color:'#E7F1E9'}, tagline:{color:'#A7B8AD'}, authTitle:{color:'#E7F1E9'}, subtitle:{color:'#A7B8AD'},
+  input:{backgroundColor:'#17251D',borderColor:'#35483B',color:'#E7F1E9'}, setupPage:{backgroundColor:'#101A16'},
+  setupCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, joinCard:{backgroundColor:'#20352A'}, sectionTitle:{color:'#E7F1E9'},
+  mainContent:{backgroundColor:'#101A16'}, topBar:{borderBottomColor:'#2C3D32'}, topBrandName:{color:'#E7F1E9'},
+  topBrandCaption:{color:'#A0B2A6'}, avatarButton:{backgroundColor:'#244333'}, avatarText:{color:'#D6F0DD'},
+  dateEyebrow:{color:'#A0B2A6'}, pageTitle:{color:'#E7F1E9'}, pageSubtitle:{color:'#A7B8AD'},
+  statCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, statNumber:{color:'#E7F1E9'}, statLabel:{color:'#A7B8AD'},
+  sectionHint:{color:'#A7B8AD'}, emptyCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, emptyTitle:{color:'#E7F1E9'},
+  emptyText:{color:'#A7B8AD'}, taskCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, taskName:{color:'#E7F1E9'},
+  taskNameDone:{color:'#84968A'}, taskMeta:{color:'#A0B2A6'}, inviteStrip:{backgroundColor:'#20352A'},
+  inviteTitle:{color:'#E7F1E9'}, inviteSubtitle:{color:'#A7B8AD'}, botEntryCard:{backgroundColor:'#1A2921',borderColor:'#304238'},
+  botEntryIcon:{backgroundColor:'#284334'}, botEntryTitle:{color:'#E7F1E9'}, botNoteCard:{backgroundColor:'#20352A'},
+  botNoteTitle:{color:'#D0DED4'}, botNoteText:{color:'#A7B8AD'}, addCard:{backgroundColor:'#1A2921',borderColor:'#304238'},
+  profileCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, profileAvatar:{backgroundColor:'#244333'},
+  profileAvatarText:{color:'#D6F0DD'}, profileName:{color:'#E7F1E9'}, profileEmail:{color:'#A7B8AD'},
+  profileInfo:{backgroundColor:'#1A2921',borderColor:'#304238'}, profileInfoLabel:{color:'#A0B2A6'},
+  profileInfoValue:{color:'#E7F1E9'}, settingsCard:{backgroundColor:'#1A2921',borderColor:'#304238'},
+  settingsTitle:{color:'#E7F1E9'}, settingsLabel:{color:'#D0DED4'}, languageButton:{backgroundColor:'#17251D',borderColor:'#35483B'},
+  languageButtonActive:{backgroundColor:'#244333',borderColor:'#4AA77B'}, languageButtonText:{color:'#A7B8AD'},
+  languageButtonTextActive:{color:'#D6F0DD'}, bottomNav:{backgroundColor:'#17251D',borderTopColor:'#2C3D32'},
+  navIconActive:{backgroundColor:'#244333'}, navGlyph:{color:'#A0B2A6'}, navGlyphActive:{color:'#D6F0DD'},
+  navLabel:{color:'#A0B2A6'}, navLabelActive:{color:'#D6F0DD'}, footer:{color:'#84968A'},
+  settingsModal:{backgroundColor:'#17251D',borderColor:'#35483B'}, settingsModalHeader:{borderBottomColor:'#35483B'},
+  settingsModalEyebrow:{color:'#A0B2A6'}, settingsModalTitle:{color:'#E7F1E9'}, settingsClose:{backgroundColor:'#294334'},
+  settingsCloseText:{color:'#E7F1E9'}, settingsGroup:{backgroundColor:'#1D2D24',borderColor:'#35483B'},
+  settingsGroupTitle:{color:'#E7F1E9'}, settingsAccountAvatar:{backgroundColor:'#294334'},
+  settingsAccountAvatarText:{color:'#D6F0DD'}, settingsAccountName:{color:'#E7F1E9'},
+  settingsDescription:{color:'#A7B8AD'}, settingsRowTitle:{color:'#D6F0DD'},
+  settingsDisableButton:{borderColor:'#69443F',backgroundColor:'#332522'}, settingsDisableText:{color:'#F0B3A8'},
 });
