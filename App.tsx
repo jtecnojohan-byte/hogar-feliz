@@ -765,21 +765,21 @@ export default function App() {
             <View style={[s.authBrand, darkMode && ds.authBrand]}>
               <View style={[s.brandMark, darkMode && ds.brandMark]}><Text style={[s.brandMarkText, darkMode && ds.brandMarkText]}>⌂</Text></View>
               <Text style={[s.brand, darkMode && ds.brand]}>Hogar Feliz</Text>
-              <Text style={[s.tagline, darkMode && ds.tagline]}>Una casa, un equipo.</Text>
+              <Text style={[s.tagline, darkMode && ds.tagline]} >{t('Una casa, un equipo.', 'One home, one team.')}</Text>
             </View>
             <View style={[s.authCard, darkMode && ds.authCard]}>
-              <Text style={[s.eyebrow, darkMode && ds.eyebrow]}>BIENVENIDO A CASA</Text>
-              <Text style={[s.authTitle, darkMode && ds.authTitle]}>{mode === 'signup' ? 'Tu hogar empieza aquí.' : 'Qué bueno verte.'}</Text>
-              <Text style={[s.subtitle, darkMode && ds.subtitle]}>{mode === 'signup' ? 'Crea tu cuenta y empieza a organizarte en equipo.' : 'Entra y pongamos todo en orden, juntos.'}</Text>
-              {mode === 'signup' && <TextInput style={[s.input, darkMode && ds.input]} placeholder="Tu nombre" placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />}
-              <TextInput style={[s.input, darkMode && ds.input]} placeholder="Correo electrónico" placeholderTextColor="#89948D" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-              <TextInput style={[s.input, darkMode && ds.input]} placeholder="Contraseña (mínimo 6 caracteres)" placeholderTextColor="#89948D" secureTextEntry value={password} onChangeText={setPassword} />
+              <Text style={[s.eyebrow, darkMode && ds.eyebrow]} >{t('BIENVENIDO A CASA', 'WELCOME HOME')}</Text>
+              <Text style={[s.authTitle, darkMode && ds.authTitle]}>{mode === 'signup' ? t('Tu hogar empieza aquí.', 'Your home starts here.') : t('Qué bueno verte.', 'Good to see you again.')}</Text>
+              <Text style={[s.subtitle, darkMode && ds.subtitle]}>{mode === 'signup' ? t('Crea tu cuenta y empieza a organizarte en equipo.', 'Create your account and start organizing your home together.') : t('Entra y pongamos todo en orden, juntos.', 'Sign in and let’s get things organized, together.')}</Text>
+              {mode === 'signup' && <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Tu nombre', 'Your name')} placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />}
+              <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Correo electrónico', 'Email address')} placeholderTextColor="#89948D" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+              <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Contraseña (mínimo 6 caracteres)', 'Password (at least 6 characters)')} placeholderTextColor="#89948D" secureTextEntry value={password} onChangeText={setPassword} />
               <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={mode === 'signup' ? signUp : signIn} disabled={busy}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{mode === 'signup' ? 'Crear mi cuenta  →' : 'Iniciar sesión  →'}</Text>}
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{mode === 'signup' ? t('Crear mi cuenta', 'Create account') : t('Iniciar sesión', 'Sign in')}  →</Text>}
               </TouchableOpacity>
               {mode === 'signin' && biometricEnabled && <TouchableOpacity style={[[s.outlineButton, darkMode && ds.outlineButton], { marginTop: 12 }]} onPress={signInWithBiometrics} disabled={busy}><Text style={[s.outlineButtonText, darkMode && ds.outlineButtonText]}>{t('Entrar con huella o rostro', 'Sign in with fingerprint or face')}</Text></TouchableOpacity>}
               <TouchableOpacity onPress={() => setMode(mode === 'signup' ? 'signin' : 'signup')} style={[s.authLinkWrap, darkMode && ds.authLinkWrap]}>
-                <Text style={[s.link, darkMode && ds.link]}>{mode === 'signup' ? 'Ya tengo cuenta · Iniciar sesión' : '¿Primera vez? Crear una cuenta'}</Text>
+                <Text style={[s.link, darkMode && ds.link]}>{mode === 'signup' ? t('Ya tengo cuenta · Iniciar sesión', 'I already have an account · Sign in') : t('¿Primera vez? Crear una cuenta', 'New here? Create an account')}</Text>
               </TouchableOpacity>
             </View>
             <Text style={[s.footer, darkMode && ds.footer]}>{t('HECHO PARA VIVIR MEJOR EN EQUIPO', 'MADE FOR BETTER LIVING, TOGETHER')}</Text>
@@ -791,26 +791,26 @@ export default function App() {
               <Text style={[s.brand, darkMode && ds.brand]}>Hogar Feliz</Text>
             </View>
             <View style={[s.setupIntro, darkMode && ds.setupIntro]}>
-              <Text style={[s.eyebrow, darkMode && ds.eyebrow]}>UN NUEVO COMIENZO</Text>
-              <Text style={[s.authTitle, darkMode && ds.authTitle]}>Armemos tu equipo.</Text>
-              <Text style={[s.subtitle, darkMode && ds.subtitle]}>Crea el espacio de tu familia o únete con un código que te compartieron.</Text>
+              <Text style={[s.eyebrow, darkMode && ds.eyebrow]} >{t('UN NUEVO COMIENZO', 'A FRESH START')}</Text>
+              <Text style={[s.authTitle, darkMode && ds.authTitle]} >{t('Armemos tu equipo.', 'Let’s build your team.')}</Text>
+              <Text style={[s.subtitle, darkMode && ds.subtitle]}>{t('Crea el espacio de tu familia o únete con un código que te compartieron.', 'Create a space for your family or join with an invite code.')}</Text>
             </View>
             <View style={[s.setupCard, darkMode && ds.setupCard]}>
-              <Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>Crear un hogar</Text>
-              <TextInput style={[s.input, darkMode && ds.input]} placeholder="Tu nombre para mostrar" placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />
-              <TextInput style={[s.input, darkMode && ds.input]} placeholder="Nombre de la familia" placeholderTextColor="#89948D" value={familyName} onChangeText={setFamilyName} />
+              <Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('Crear un hogar', 'Create a household')}</Text>
+              <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Tu nombre para mostrar', 'Your display name')} placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />
+              <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Nombre de la familia', 'Household name')} placeholderTextColor="#89948D" value={familyName} onChangeText={setFamilyName} />
               <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={createFamily} disabled={busy}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>＋ Crear hogar</Text>}
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('＋ Crear hogar', '＋ Create household')}</Text>}
               </TouchableOpacity>
             </View>
             <View style={[s.joinCard, darkMode && ds.joinCard]}>
-              <Text style={[s.sectionTitle, darkMode && ds.sectionTitle]}>¿Ya tienes un código?</Text>
-              <TextInput style={[s.input, darkMode && ds.input]} placeholder="Escribe el código familiar" placeholderTextColor="#89948D" autoCapitalize="characters" value={inviteCode} onChangeText={setInviteCode} />
+              <Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('¿Ya tienes un código?', 'Already have a code?')}</Text>
+              <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Escribe el código familiar', 'Enter your household code')} placeholderTextColor="#89948D" autoCapitalize="characters" value={inviteCode} onChangeText={setInviteCode} />
               <TouchableOpacity style={[s.outlineButton, darkMode && ds.outlineButton]} onPress={joinFamily} disabled={busy}>
-                <Text style={[s.outlineButtonText, darkMode && ds.outlineButtonText]}>Unirme a un hogar  →</Text>
+                <Text style={[s.outlineButtonText, darkMode && ds.outlineButtonText]}>{t('Unirme a un hogar', 'Join a household')}  →</Text>
               </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={signOut} style={[s.authLinkWrap, darkMode && ds.authLinkWrap]}><Text style={[s.link, darkMode && ds.link]}>Cerrar sesión</Text></TouchableOpacity>
+            <TouchableOpacity onPress={signOut} style={[s.authLinkWrap, darkMode && ds.authLinkWrap]}><Text style={[s.link, darkMode && ds.link]} >{t('Cerrar sesión', 'Sign out')}</Text></TouchableOpacity>
           </ScrollView>
         ) : (
           <>
@@ -820,7 +820,7 @@ export default function App() {
                   <View style={[s.smallBrandMark, darkMode && ds.smallBrandMark]}><Text style={[s.smallBrandMarkText, darkMode && ds.smallBrandMarkText]}>⌂</Text></View>
                   <View>
                     <Text style={[s.topBrandName, darkMode && ds.topBrandName]}>Hogar Feliz</Text>
-                    <Text style={[s.topBrandCaption, darkMode && ds.topBrandCaption]}>TU ESPACIO EN EQUIPO</Text>
+                    <Text style={[s.topBrandCaption, darkMode && ds.topBrandCaption]} >{t('TU ESPACIO EN EQUIPO', 'YOUR SPACE, TOGETHER')}</Text>
                   </View>
                 </View>
                 <TouchableOpacity style={[s.avatarButton, darkMode && ds.avatarButton]} onPress={() => setSettingsVisible(true)} accessibilityRole="button" accessibilityLabel={t('Abrir ajustes', 'Open settings')}>
