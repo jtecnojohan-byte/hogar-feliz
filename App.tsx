@@ -99,8 +99,12 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    SecureStore.getItemAsync('hogar-feliz-biometric-enabled')
-      .then((value) => {
+    Promise.all([
+      SecureStore.getItemAsync('hogar-feliz-biometric-enabled'),
+      SecureStore.deleteItemAsync('hogar-feliz-biometric-email'),
+      SecureStore.deleteItemAsync('hogar-feliz-biometric-password'),
+    ])
+      .then(([value]) => {
         if (!active) return;
         const enabled = value === 'true';
         setBiometricEnabled(enabled);
