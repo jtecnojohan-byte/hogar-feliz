@@ -78,7 +78,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [tab, setTab] = useState<'tasks' | 'shopping'>('tasks');
-  const [screen, setScreen] = useState<'home' | 'tasks' | 'shopping' | 'profile' | 'hogarbot'>('home');
+  const [screen, setScreen] = useState<'home' | 'tasks' | 'shopping' | 'hogarbot'>('home');
   const [members, setMembers] = useState<HouseholdMember[]>([]);
   const [memberPreferences, setMemberPreferences] = useState<Record<string, BotPreference>>({});
   const [botSettings, setBotSettings] = useState<BotSettings>(DEFAULT_BOT_SETTINGS);
@@ -100,13 +100,27 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    SecureStore.getItemAsync('hogar-feliz-dark-mode').then((value) => setDarkMode(value === 'true')).catch(() => setDarkMode(false));
+    const loadTheme = async () => {
+      try {
+        const value = Platform.OS === 'web'
+          ? (typeof localStorage !== 'undefined' ? localStorage.getItem('hogar-feliz-dark-mode') : null)
+          : await SecureStore.getItemAsync('hogar-feliz-dark-mode');
+        setDarkMode(value === 'true');
+      } catch { setDarkMode(false); }
+    };
+    void loadTheme();
   }, []);
 
   useEffect(() => {
-    SecureStore.getItemAsync('hogar-feliz-language')
-      .then((value) => { if (value === 'es' || value === 'en') setLanguage(value); })
-      .catch(() => {});
+    const loadLanguage = async () => {
+      try {
+        const value = Platform.OS === 'web'
+          ? (typeof localStorage !== 'undefined' ? localStorage.getItem('hogar-feliz-language') : null)
+          : await SecureStore.getItemAsync('hogar-feliz-language');
+        if (value === 'es' || value === 'en') setLanguage(value);
+      } catch { /* Keep Spanish as the default language. */ }
+    };
+    void loadLanguage();
   }, []);
 
   const signInWithBiometrics = () => run(async () => {
@@ -156,14 +170,18 @@ export default function App() {
 
   const changeLanguage = async (next: 'es' | 'en') => {
     setLanguage(next);
-    try { await SecureStore.setItemAsync('hogar-feliz-language', next); }
-    catch { Alert.alert(t('Aviso', 'Notice'), t('No se pudo guardar el idioma en este dispositivo.', 'Could not save the language on this device.')); }
+    try {
+      if (Platform.OS === 'web') localStorage.setItem('hogar-feliz-language', next);
+      else await SecureStore.setItemAsync('hogar-feliz-language', next);
+    } catch { Alert.alert(t('Aviso', 'Notice'), t('No se pudo guardar el idioma en este dispositivo.', 'Could not save the language on this device.')); }
   };
 
   const changeDarkMode = async (next: boolean) => {
     setDarkMode(next);
-    try { await SecureStore.setItemAsync('hogar-feliz-dark-mode', String(next)); }
-    catch { setDarkMode(!next); Alert.alert(t('Aviso', 'Notice'), t('No se pudo guardar el tema en este dispositivo.', 'Could not save this appearance setting on your device.')); }
+    try {
+      if (Platform.OS === 'web') localStorage.setItem('hogar-feliz-dark-mode', String(next));
+      else await SecureStore.setItemAsync('hogar-feliz-dark-mode', String(next));
+    } catch { setDarkMode(!next); Alert.alert(t('Aviso', 'Notice'), t('No se pudo guardar el tema en este dispositivo.', 'Could not save this appearance setting on your device.')); }
   };
 
   const changeEmail = () => run(async () => {
@@ -730,7 +748,7 @@ export default function App() {
         <View style={[s.loadingWrap, darkMode && ds.loadingWrap]}>
           <View style={[s.brandMark, darkMode && ds.brandMark]}><Text style={[s.brandMarkText, darkMode && ds.brandMarkText]}>⌂</Text></View>
           <ActivityIndicator size="large" color="#247A58" />
-          <Text style={[s.helper, darkMode && ds.helper]}>Preparando tu hogar...</Text>
+          <Text style={[s.helper, darkMode && ds.helper]}>{t('Preparando tu hogar...', 'Getting your home ready...')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -817,15 +835,15 @@ export default function App() {
             <ScrollView style={[s.mainScroll, darkMode && ds.mainScroll]} contentContainerStyle={[s.mainContent, darkMode && ds.mainContent]} keyboardShouldPersistTaps="handled">
               <View style={[s.topBar, darkMode && ds.topBar]}>
                 <View style={[s.topBrand, darkMode && ds.topBrand]}>
+                  <TouchableOpacity style={[s.settingsIconButton, darkMode && ds.settingsIconButton]} onPress={() => setSettingsVisible(true)} accessibilityRole="button" accessibilityLabel={t('Abrir ajustes', 'Open settings')}>
+                    <Text style={[s.settingsIconText, darkMode && ds.settingsIconText]}>⚙</Text>
+                  </TouchableOpacity>
                   <View style={[s.smallBrandMark, darkMode && ds.smallBrandMark]}><Text style={[s.smallBrandMarkText, darkMode && ds.smallBrandMarkText]}>⌂</Text></View>
                   <View>
                     <Text style={[s.topBrandName, darkMode && ds.topBrandName]}>Hogar Feliz</Text>
-                    <Text style={[s.topBrandCaption, darkMode && ds.topBrandCaption]} >{t('TU ESPACIO EN EQUIPO', 'YOUR SPACE, TOGETHER')}</Text>
+                    <Text style={[s.topBrandCaption, darkMode && ds.topBrandCaption]}>{t('TU ESPACIO EN EQUIPO', 'YOUR SPACE, TOGETHER')}</Text>
                   </View>
                 </View>
-                <TouchableOpacity style={[s.avatarButton, darkMode && ds.avatarButton]} onPress={() => setSettingsVisible(true)} accessibilityRole="button" accessibilityLabel={t('Abrir ajustes', 'Open settings')}>
-                  <Text style={[s.avatarText, darkMode && ds.avatarText]}>⚙</Text>
-                </TouchableOpacity>
               </View>
 
               {screen === 'home' && (
@@ -933,7 +951,7 @@ export default function App() {
                     <TextInput style={[s.input, darkMode && ds.input]} value={fairnessWindowInput} onChangeText={setFairnessWindowInput} keyboardType="number-pad" placeholder="14" placeholderTextColor="#89948D" />
                     <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={saveBotSettings} disabled={busy}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('Guardar configuración general', 'Save general settings')}</Text></TouchableOpacity>
                   </View>}
-                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('Propuestas de asignación', 'Assignment suggestions')}</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{suggestions.length} tareas pendientes sin asignar · {members.length} integrantes</Text></View></View>
+                  <View style={[s.sectionHeader, darkMode && ds.sectionHeader]}><View><Text style={[s.sectionTitle, darkMode && ds.sectionTitle]} >{t('Propuestas de asignación', 'Assignment suggestions')}</Text><Text style={[s.sectionHint, darkMode && ds.sectionHint]}>{t(`${suggestions.length} tareas pendientes sin asignar · ${members.length} integrantes`, `${suggestions.length} unassigned pending tasks · ${members.length} members`)}</Text></View></View>
                   {members.length === 0 ? (
                     <View style={[s.emptyCard, darkMode && ds.emptyCard]}><Text style={[s.emptyTitle, darkMode && ds.emptyTitle]}>{t('No encontramos integrantes', 'No household members found')}</Text><Text style={[s.emptyText, darkMode && ds.emptyText]}>{t('Revisa que los miembros del hogar tengan su perfil creado.', 'Make sure household members have a profile.')}</Text></View>
                   ) : suggestions.length === 0 ? (
@@ -951,7 +969,7 @@ export default function App() {
                       })}><Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('Aceptar asignación', 'Accept assignment')}</Text></TouchableOpacity>
                     </View>
                   ))}
-                  <View style={[s.botNoteCard, darkMode && ds.botNoteCard]}><Text style={[s.botNoteTitle, darkMode && ds.botNoteTitle]} >{t('Así funciona HogarBot 2.0', 'How HogarBot 2.0 works')}</Text><Text style={[s.botNoteText, darkMode && ds.botNoteText]}>Las preferencias se guardan por integrante; el administrador controla los límites generales. El historial empieza a contar desde esta actualización. HogarBot propone tareas pendientes sin responsable y nunca asigna nada sin confirmación.</Text></View>
+                  <View style={[s.botNoteCard, darkMode && ds.botNoteCard]}><Text style={[s.botNoteTitle, darkMode && ds.botNoteTitle]} >{t('Así funciona HogarBot 2.0', 'How HogarBot 2.0 works')}</Text><Text style={[s.botNoteText, darkMode && ds.botNoteText]}>{t('Las preferencias se guardan por integrante; el administrador controla los límites generales. El historial empieza a contar desde esta actualización. HogarBot propone tareas pendientes sin responsable y nunca asigna nada sin confirmación.', 'Preferences are saved for each household member, while the administrator manages shared limits. History starts from this update. HogarBot suggests unassigned tasks and never assigns anything without confirmation.')}</Text></View>
                 </>
               )}
 
@@ -1073,6 +1091,8 @@ const s = StyleSheet.create({
   topBrandCaption: { color: '#94A198', fontSize: 8, fontWeight: '900', letterSpacing: 1.2, marginTop: 2 },
   avatarButton: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#DDECE0', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#247A58', fontSize: 17, fontWeight: '900' },
+  settingsIconButton: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#DDECE0', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  settingsIconText: { color: '#247A58', fontSize: 20, fontWeight: '900' },
   welcomeBlock: { marginBottom: 21 },
   dateEyebrow: { color: '#8B9A8F', fontSize: 10, fontWeight: '900', letterSpacing: 1.5, marginBottom: 8 },
   pageTitle: { color: '#18372B', fontSize: 30, fontWeight: '900', letterSpacing: -1 },
@@ -1196,6 +1216,7 @@ const ds = StyleSheet.create({
   setupCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, joinCard:{backgroundColor:'#20352A'}, sectionTitle:{color:'#E7F1E9'},
   mainContent:{backgroundColor:'#101A16'}, topBar:{borderBottomColor:'#2C3D32'}, topBrandName:{color:'#E7F1E9'},
   topBrandCaption:{color:'#A0B2A6'}, avatarButton:{backgroundColor:'#244333'}, avatarText:{color:'#D6F0DD'},
+  settingsIconButton:{backgroundColor:'#244333'}, settingsIconText:{color:'#D6F0DD'},
   dateEyebrow:{color:'#A0B2A6'}, pageTitle:{color:'#E7F1E9'}, pageSubtitle:{color:'#A7B8AD'},
   statCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, statNumber:{color:'#E7F1E9'}, statLabel:{color:'#A7B8AD'},
   sectionHint:{color:'#A7B8AD'}, emptyCard:{backgroundColor:'#1A2921',borderColor:'#304238'}, emptyTitle:{color:'#E7F1E9'},
