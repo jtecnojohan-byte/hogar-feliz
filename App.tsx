@@ -71,6 +71,8 @@ export default function App() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricPassword, setBiometricPassword] = useState('');
+  const [biometricReady, setBiometricReady] = useState(false);
+  const [biometricUnlocked, setBiometricUnlocked] = useState(true);
 
   const [userId, setUserId] = useState<string | null>(null);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -96,7 +98,28 @@ export default function App() {
   const t = (es: string, en: string) => language === 'es' ? es : en;
 
   useEffect(() => {
-    SecureStore.getItemAsync('hogar-feliz-biometric-enabled').then((value) => setBiometricEnabled(value === 'true')).catch(() => setBiometricEnabled(false));
+    let active = true;
+    Promise.all([
+      SecureStore.getItemAsync('hogar-feliz-biometric-enabled'),
+      SecureStore.deleteItemAsync('hogar-feliz-biometric-email'),
+      SecureStore.deleteItemAsync('hogar-feliz-biometric-password'),
+    ])
+      .then(([value]) => {
+        if (!active) return;
+        const enabled = value === 'true';
+        setBiometricEnabled(enabled);
+        setBiometricUnlocked(!enabled);
+      })
+      .catch(() => {
+        if (active) {
+          setBiometricEnabled(false);
+          setBiometricUnlocked(true);
+        }
+      })
+      .finally(() => {
+        if (active) setBiometricReady(true);
+      });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -124,48 +147,53 @@ export default function App() {
   }, []);
 
   const signInWithBiometrics = () => run(async () => {
-    const storedEmail = await SecureStore.getItemAsync('hogar-feliz-biometric-email');
-    const storedPassword = await SecureStore.getItemAsync('hogar-feliz-biometric-password');
-    if (!storedEmail || !storedPassword) {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!sessionData.session) {
       await SecureStore.deleteItemAsync('hogar-feliz-biometric-enabled');
       setBiometricEnabled(false);
-      throw new Error(t('Vuelve a iniciar sesión con tu correo y contraseña para configurar la biometría.', 'Sign in with your email and password again to set up biometrics.'));
+      setBiometricUnlocked(true);
+      throw new Error(t('Tu sesión venció. Inicia sesión con tu correo y contraseña.', 'Your session expired. Sign in with your email and password.'));
     }
-    const result = await LocalAuthentication.authenticateAsync({ promptMessage: t('Confirma tu identidad para entrar a Hogar Feliz', 'Verify your identity to sign in to Hogar Feliz'), cancelLabel: t('Cancelar', 'Cancel'), disableDeviceFallback: true });
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: t('Desbloquea Hogar Feliz', 'Unlock Hogar Feliz'),
+      cancelLabel: t('Cancelar', 'Cancel'),
+      disableDeviceFallback: true,
+    });
     if (!result.success) return;
-    const { data, error } = await supabase.auth.signInWithPassword({ email: storedEmail, password: storedPassword });
-    if (error) throw error;
-    const user = data.session?.user;
-    if (!user) throw new Error(t('No se pudo iniciar sesión.', 'Could not sign in.'));
-    setUserId(user.id);
-    setSessionEmail(user.email ?? storedEmail);
-    await loadHousehold(user.id);
+    setBiometricUnlocked(true);
   });
 
   const configureBiometrics = () => run(async () => {
     if (biometricEnabled) {
       await SecureStore.deleteItemAsync('hogar-feliz-biometric-enabled');
-      await SecureStore.deleteItemAsync('hogar-feliz-biometric-email');
-      await SecureStore.deleteItemAsync('hogar-feliz-biometric-password');
       setBiometricEnabled(false);
+      setBiometricUnlocked(true);
       setBiometricPassword('');
       Alert.alert(t('Biometría desactivada', 'Biometrics disabled'), t('Podrás seguir entrando con tu correo y contraseña.', 'You can continue signing in with your email and password.'));
       return;
     }
     if (!biometricPassword) throw new Error(t('Escribe tu contraseña actual para activar la biometría.', 'Enter your current password to enable biometrics.'));
     if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync())) throw new Error(t('Este dispositivo no tiene huella o reconocimiento facial configurado en Android.', 'This device has no fingerprint or face recognition configured in Android.'));
-    const check = await LocalAuthentication.authenticateAsync({ promptMessage: t('Confirma tu identidad', 'Verify your identity'), cancelLabel: t('Cancelar', 'Cancel'), disableDeviceFallback: true });
+    const check = await LocalAuthentication.authenticateAsync({
+      promptMessage: t('Confirma tu identidad', 'Verify your identity'),
+      cancelLabel: t('Cancelar', 'Cancel'),
+      disableDeviceFallback: true,
+    });
     if (!check.success) return;
-    const { data, error } = await supabase.auth.signInWithPassword({ email: sessionEmail ?? '', password: biometricPassword });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: sessionEmail ?? '',
+      password: biometricPassword,
+    });
     if (error) throw error;
-    const verifiedEmail = data.session?.user?.email;
-    if (!verifiedEmail) throw new Error(t('No se pudo verificar tu cuenta.', 'Could not verify your account.'));
-    await SecureStore.setItemAsync('hogar-feliz-biometric-email', verifiedEmail);
-    await SecureStore.setItemAsync('hogar-feliz-biometric-password', biometricPassword);
+    if (!data.session?.user || data.session.user.id !== userId) {
+      throw new Error(t('No se pudo verificar la cuenta actual.', 'Could not verify the current account.'));
+    }
     await SecureStore.setItemAsync('hogar-feliz-biometric-enabled', 'true');
     setBiometricEnabled(true);
+    setBiometricUnlocked(true);
     setBiometricPassword('');
-    Alert.alert(t('Biometría activada', 'Biometrics enabled'), t('La próxima vez podrás iniciar sesión con tu huella o rostro.', 'Next time, you can sign in with your fingerprint or face.'));
+    Alert.alert(t('Biometría activada', 'Biometrics enabled'), t('La próxima vez podrás desbloquear Hogar Feliz con tu huella o rostro. Tu contraseña no se guarda.', 'Next time, you can unlock Hogar Feliz with your fingerprint or face. Your password is not stored.'));
   });
 
   const changeLanguage = async (next: 'es' | 'en') => {
@@ -194,11 +222,10 @@ export default function App() {
   });
 
   const changePassword = () => run(async () => {
-    if (newPassword.length < 8) throw new Error(t('La nueva contraseña debe tener al menos 8 caracteres.', 'Your new password must have at least 8 characters.'));
+    if (newPassword.length < 12) throw new Error(t('La nueva contraseña debe tener al menos 12 caracteres.', 'Your new password must have at least 12 characters.'));
     if (newPassword !== confirmPassword) throw new Error(t('Las contraseñas no coinciden.', 'The passwords do not match.'));
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
-    if (biometricEnabled) await SecureStore.setItemAsync('hogar-feliz-biometric-password', newPassword);
     setNewPassword('');
     setConfirmPassword('');
     Alert.alert(t('Contraseña actualizada', 'Password updated'), t('Tu contraseña se cambió correctamente.', 'Your password was changed successfully.'));
@@ -474,6 +501,7 @@ export default function App() {
       if (!user) throw new Error('No se pudo recuperar la sesión. Inténtalo otra vez.');
       setUserId(user.id);
       setSessionEmail(user.email ?? email.trim());
+      setBiometricUnlocked(true);
       await loadHousehold(user.id);
     });
 
@@ -482,8 +510,8 @@ export default function App() {
       if (!displayName.trim()) {
         throw new Error('Escribe tu nombre para mostrar.');
       }
-      if (password.length < 6) {
-        throw new Error('La contraseña debe tener al menos 6 caracteres.');
+      if (password.length < 12) {
+        throw new Error('La contraseña debe tener al menos 12 caracteres.');
       }
 
       const { data, error } = await supabase.auth.signUp({
@@ -496,6 +524,7 @@ export default function App() {
 
       if (error) throw error;
 
+      if (data.session) setBiometricUnlocked(true);
       if (!data.session) {
         Alert.alert(
           'Revisa tu correo',
@@ -625,6 +654,9 @@ export default function App() {
       setSettingsVisible(false);
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      await SecureStore.deleteItemAsync('hogar-feliz-biometric-enabled');
+      setBiometricEnabled(false);
+      setBiometricUnlocked(true);
     });
 
   const leaveHousehold = () => {
@@ -741,7 +773,7 @@ export default function App() {
     }).filter((value): value is TaskSuggestion => value !== null);
   }, [assignedCounts, members, unassignedTasks, memberPreferences, botSettings, botHistory, tasks]);
 
-  if (loading) {
+  if (loading || !biometricReady) {
     return (
       <SafeAreaView style={[s.safe, darkMode && ds.safe]}>
         <ExpoStatusBar style={darkMode ? 'light' : 'dark'} />
@@ -778,7 +810,26 @@ export default function App() {
       <ExpoStatusBar style={darkMode ? 'light' : 'dark'} />
       <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} backgroundColor={darkMode ? "#101A16" : "#F6F8F5"} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {!sessionEmail ? (
+        {sessionEmail && biometricEnabled && !biometricUnlocked ? (
+          <ScrollView contentContainerStyle={[s.authPage, darkMode && ds.authPage]} keyboardShouldPersistTaps="handled">
+            <View style={[s.authBrand, darkMode && ds.authBrand]}>
+              <View style={[s.brandMark, darkMode && ds.brandMark]}><Text style={[s.brandMarkText, darkMode && ds.brandMarkText]}>⌂</Text></View>
+              <Text style={[s.brand, darkMode && ds.brand]}>Hogar Feliz</Text>
+              <Text style={[s.tagline, darkMode && ds.tagline]}>{t('Tu sesión está protegida.', 'Your session is protected.')}</Text>
+            </View>
+            <View style={[s.authCard, darkMode && ds.authCard]}>
+              <Text style={[s.eyebrow, darkMode && ds.eyebrow]}>{t('DESBLOQUEO SEGURO', 'SECURE UNLOCK')}</Text>
+              <Text style={[s.authTitle, darkMode && ds.authTitle]}>{t('Confirma que eres tú.', 'Confirm it is you.')}</Text>
+              <Text style={[s.subtitle, darkMode && ds.subtitle]}>{t('Usa la huella o el reconocimiento facial de este dispositivo para continuar.', 'Use this device’s fingerprint or face recognition to continue.')}</Text>
+              <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={signInWithBiometrics} disabled={busy}>
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{t('Desbloquear con biometría', 'Unlock with biometrics')}</Text>}
+              </TouchableOpacity>
+              <TouchableOpacity style={[s.authLinkWrap, darkMode && ds.authLinkWrap]} onPress={signOut} disabled={busy}>
+                <Text style={[s.link, darkMode && ds.link]}>{t('Cerrar sesión y usar contraseña', 'Sign out and use password')}</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        ) : !sessionEmail ? (
           <ScrollView contentContainerStyle={[s.authPage, darkMode && ds.authPage]} keyboardShouldPersistTaps="handled">
             <View style={[s.authBrand, darkMode && ds.authBrand]}>
               <View style={[s.brandMark, darkMode && ds.brandMark]}><Text style={[s.brandMarkText, darkMode && ds.brandMarkText]}>⌂</Text></View>
@@ -791,7 +842,7 @@ export default function App() {
               <Text style={[s.subtitle, darkMode && ds.subtitle]}>{mode === 'signup' ? t('Crea tu cuenta y empieza a organizarte en equipo.', 'Create your account and start organizing your home together.') : t('Entra y pongamos todo en orden, juntos.', 'Sign in and let’s get things organized, together.')}</Text>
               {mode === 'signup' && <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Tu nombre', 'Your name')} placeholderTextColor="#89948D" value={displayName} onChangeText={setDisplayName} />}
               <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Correo electrónico', 'Email address')} placeholderTextColor="#89948D" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-              <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Contraseña (mínimo 6 caracteres)', 'Password (at least 6 characters)')} placeholderTextColor="#89948D" secureTextEntry value={password} onChangeText={setPassword} />
+              <TextInput style={[s.input, darkMode && ds.input]} placeholder={t('Contraseña', 'Password')} placeholderTextColor="#89948D" secureTextEntry value={password} onChangeText={setPassword} />
               <TouchableOpacity style={[s.primaryButton, darkMode && ds.primaryButton]} onPress={mode === 'signup' ? signUp : signIn} disabled={busy}>
                 {busy ? <ActivityIndicator color="#fff" /> : <Text style={[s.primaryButtonText, darkMode && ds.primaryButtonText]}>{mode === 'signup' ? t('Crear mi cuenta', 'Create account') : t('Iniciar sesión', 'Sign in')}  →</Text>}
               </TouchableOpacity>
